@@ -31,6 +31,7 @@ const Tray = (() => {
     let background = BACKGROUNDS.dark;
     let freeRot = 0;
     let fillToken = 0;                    // invalidates animations of a previous fill
+    let slideId = 0;                      // the latest closing-up slide; an older one stops
 
     // On-screen size of one cell: smaller in the bottom strip, where room is scarce.
     const cellPx = () => (axis === 'x' ? CFG.TRAY_STRIP_CELL_PX : CFG.TRAY_CELL_PX);
@@ -150,8 +151,41 @@ const Tray = (() => {
         return axes.every(axisDir => Math.abs(dx * axisDir[0] + dz * axisDir[1]) < reach(a, axisDir) + reach(b, axisDir));
     }
 
-    // Random spots for every item so that none overlap. The tray grows along its scroll axis
-    // until everything fits.
+    // Half the length a lying piece takes up along the scroll axis.
+    function halfAlong(it) {
+        const cos = Math.abs(Math.cos(it.yaw)), sin = Math.abs(Math.sin(it.yaw));
+        return axis === 'z' ? it.hx * sin + it.hz * cos : it.hx * cos + it.hz * sin;
+    }
+
+    // Slides every piece towards the start of the tray as far as it goes without coming too close
+    // to another one. The scattered pile settles into a dense one, and when a piece is built into
+    // the model, the ones behind it move up and close its spot.
+    function compact() {
+        const start = axis === 'z' ? labelPad() : PAD;
+        const acrossKey = axis === 'z' ? 'x' : 'z';
+        const settled = [];
+        let end = start;
+        items.slice().sort((a, b) => a.home[axis] - b.home[axis]).forEach(it => {
+            const across = it.home[acrossKey];
+            const near = settled.filter(o => Math.abs(o.home[acrossKey] - across) < it.r + o.r + CFG.TRAY_GAP);
+            const free = at => near.every(o => (axis === 'z'
+                ? !tooClose(it, across, at, o, o.home.x, o.home.z)
+                : !tooClose(it, at, across, o, o.home.x, o.home.z)));
+            const half = halfAlong(it);
+            let at = it.home[axis];
+            while (!free(at)) at += 1;          // a piece that settled before this one took its place
+            [5, 1].forEach(step => {
+                while (at - step >= start + half && free(at - step)) at -= step;
+            });
+            it.home[axis] = at;
+            settled.push(it);
+            end = Math.max(end, at + half);
+        });
+        along = end + PAD;
+    }
+
+    // Random spots for every item so that none overlap, then settled into a pile. The tray grows
+    // along its scroll axis until everything fits.
     function scatter() {
         const gap = CFG.TRAY_GAP;
         const alongStart = axis === 'z' ? labelPad() : PAD;
@@ -174,7 +208,7 @@ const Tray = (() => {
                 if (tries % 120 === 0) length *= 1.12;
             }
         });
-        along = alongStart + length + PAD;
+        compact();
     }
 
     // Neat rows for the free-build tray. Every shape gets a square slot so it can turn in place.
@@ -345,7 +379,8 @@ const Tray = (() => {
         return best;
     }
 
-    // The piece leaves the tray. In puzzle mode its spot stays empty; in free mode it stays.
+    // The piece leaves the tray. In puzzle mode its spot waits for it until it is built in (see
+    // consume) or comes back (putBack); in free mode the piece stays.
     function take(item) {
         const quat = item.mesh.quaternion.clone();
         if (mode === 'puzzle') {
@@ -372,12 +407,30 @@ const Tray = (() => {
         items.splice(index, 1);
         group.remove(item.mesh);
         updateLabel();
-        if (!items.length) {          // nothing left to scroll through
-            along = visible;
-            updateCamera();
-        } else {
-            reveal();
-        }
+        closeUp();
+    }
+
+    // The pieces left in the tray slide together over the spot of the one that has just gone, and
+    // the tray gets shorter with them.
+    function closeUp() {
+        const lengthFrom = along;
+        compact();
+        const lengthTo = along;
+        along = lengthFrom;
+        const moves = items.filter(it => !it.taken).map(it => ({ it, from: it.mesh.position.clone() }));
+        const id = ++slideId, token = fillToken;
+        Tween.add({
+            duration: 260,
+            update: e => {
+                if (id !== slideId || token !== fillToken) return;
+                moves.forEach(({ it, from }) => it.mesh.position.lerpVectors(from, it.home, e));
+                along = lengthFrom + (lengthTo - lengthFrom) * e;
+                updateCamera();
+            },
+            done: () => {
+                if (id === slideId && token === fillToken) reveal();
+            }
+        });
     }
 
     // When the part of the tray in view runs low on pieces, glides to where the most of the
@@ -477,7 +530,11 @@ const Tray = (() => {
         const previousAxis = axis, previousCross = cross;
         measure();
         const changed = previousAxis !== axis || Math.abs(previousCross - cross) > 1;
-        if (mode === 'puzzle' && items.length && changed) scatter();
+        if (mode === 'puzzle' && items.length) {
+            slideId++;                      // a slide in progress ends here, at the new spots
+            if (changed) scatter();
+            else compact();
+        }
         if (mode === 'free') flow();
         if (mode) items.forEach(it => it.mesh.position.copy(it.home));
         updateCamera();
