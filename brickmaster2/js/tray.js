@@ -487,8 +487,8 @@ const Tray = (() => {
     function viewInsets() {
         const box = el.getBoundingClientRect();
         return axis === 'z'
-            ? { right: window.innerWidth - box.left, bottom: 0 }
-            : { right: 0, bottom: window.innerHeight - box.top };
+            ? { right: Stage.view.w - box.left, bottom: 0 }
+            : { right: 0, bottom: Stage.view.h - box.top };
     }
 
     function setTheme(dark) {
@@ -496,7 +496,7 @@ const Tray = (() => {
     }
 
     function render(renderer) {
-        const y = window.innerHeight - rect.y - rect.h;       // WebGL counts from the bottom
+        const y = Stage.view.h - rect.y - rect.h;       // WebGL counts from the bottom
         renderer.setViewport(rect.x, y, rect.w, rect.h);
         renderer.setScissor(rect.x, y, rect.w, rect.h);
         renderer.setScissorTest(true);

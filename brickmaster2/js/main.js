@@ -28,11 +28,15 @@
     UI.init();
 
     function onResize() {
+        Stage.resize();     // first: the others measure themselves against the canvas
         Tray.layout();
         UI.layoutView();
         Booklet.resize();
     }
     window.addEventListener('resize', onResize);
+    // On phones the page also changes size without a window "resize": browser bars slide in and
+    // out, the safe area changes when the phone is turned.
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(document.getElementById('ui-layer'));
     onResize();
 
     FreeBuild.enter();

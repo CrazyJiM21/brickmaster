@@ -45,7 +45,7 @@ const UI = (() => {
     // free area. Call after anything that shows, hides or moves the tray or the booklet.
     function layoutView() {
         const insets = Tray.viewInsets();
-        insets.top = byId('top-bar').offsetHeight;
+        insets.top = byId('top-bar').getBoundingClientRect().bottom;
         const booklet = byId('booklet');
         if (!booklet.hidden) {
             const box = booklet.getBoundingClientRect();

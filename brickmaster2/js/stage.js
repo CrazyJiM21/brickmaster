@@ -17,7 +17,10 @@ const Stage = (() => {
     const HOME_TARGET = new THREE.Vector3(0, 10, 0);
     const HOME_RADIUS = 110;           // free build starts with this much of the plate in view
 
-    let scene, camera, renderer, controls, raycaster;
+    let scene, camera, renderer, controls, raycaster, host;
+    // Size of the canvas, px. Taken from its box and not from the window: on phones the browser
+    // bars and the status bar change what is visible, and the box is what the page really gets.
+    const view = { w: 1, h: 1 };
     let plateMaterial, studMaterial;
     const dragScene = new THREE.Scene();
     const dragGroup = new THREE.Group();
@@ -30,8 +33,9 @@ const Stage = (() => {
     let cameraTween = null;
 
     function init(container) {
+        host = container;
         scene = new THREE.Scene();
-        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 5000);
+        camera = new THREE.PerspectiveCamera(45, 1, 1, 5000);       // resize() sets the real aspect
         camera.position.copy(HOME_TARGET).addScaledVector(VIEW_DIRECTION, 400);
 
         renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -163,7 +167,7 @@ const Stage = (() => {
     // ---- Pointer -> world ----
 
     function setRay(clientX, clientY) {
-        ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+        ndc.set((clientX / view.w) * 2 - 1, -(clientY / view.h) * 2 + 1);
         raycaster.setFromCamera(ndc, camera);
     }
 
@@ -222,7 +226,7 @@ const Stage = (() => {
     function cellPxAt(point) {
         const direction = camera.getWorldDirection(new THREE.Vector3());
         const depth = Math.max(1, point.clone().sub(camera.position).dot(direction));
-        return C * window.innerHeight / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        return C * view.h / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     }
 
     // ---- Camera ----
@@ -248,7 +252,7 @@ const Stage = (() => {
     // Points the camera at a sphere so that it fits the part of the window the panels leave free,
     // whichever of its two sides is tighter.
     function frame(center, radius, instant = false) {
-        const w = window.innerWidth, h = window.innerHeight;
+        const { w, h } = view;
         const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
         const vertical = Math.atan(tanHalf * Math.max(80, h - insets.top - insets.bottom) / h);
         const horizontal = Math.atan(tanHalf * Math.max(80, w - insets.left - insets.right) / h);
@@ -267,7 +271,7 @@ const Stage = (() => {
     }
 
     function resize() {
-        const w = window.innerWidth, h = window.innerHeight;
+        const w = view.w = Math.max(1, host.clientWidth), h = view.h = Math.max(1, host.clientHeight);
         camera.aspect = w / h;
         camera.setViewOffset(w, h, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, w, h);
         camera.updateProjectionMatrix();
@@ -285,7 +289,7 @@ const Stage = (() => {
     }
 
     function render() {
-        const w = window.innerWidth, h = window.innerHeight;
+        const { w, h } = view;
         renderer.setScissorTest(false);
         renderer.setViewport(0, 0, w, h);
         renderer.setClearColor(theme.background, 1);
@@ -305,7 +309,7 @@ const Stage = (() => {
         init, update, render, resize, setInsets, setTheme, frame, home,
         addPiece, removePiece, clear, isFree,
         hitCell, pieceAt, restPlacement, viewPlanePoint, cellPxAt,
-        dragGroup,
+        dragGroup, view,
         pieces: () => placed,
         ray: () => raycaster.ray,
         get scene() { return scene; },
