@@ -3,8 +3,7 @@
  *
  * Module map (each file defines one global object):
  *   config.js    CFG, PALETTE, SHAPES        constants
- *   schemes.js   SCHEMES                     the old sets, as voxel blueprints
- *   schemes-new.js  (adds to SCHEMES)        the NEW sets, drawn brick by brick, held by studs
+ *   schemes.js   SCHEMES                     the sets, drawn brick by brick, held by studs
  *   tween.js     Tween, Ease                 animations
  *   sfx.js       Sfx                         sounds
  *   store.js     Store                       localStorage save

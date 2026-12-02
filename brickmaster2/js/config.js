@@ -16,7 +16,7 @@ const CFG = {
     // Puzzle rules, per difficulty tier
     STEP_SIZE: { easy: 3, medium: 4, hard: 5 },                 // pieces per booklet step
     SCENE_OUTLINES: { easy: true, medium: false, hard: false }, // show where pieces go, in the scene
-    UNLOCK_STARS: { easy: 0, medium: 10, hard: 30 },            // total stars needed to open a tier
+    UNLOCK_STARS: { easy: 0, medium: 10, hard: 24 },            // total stars needed to open a tier
     PAR_SECONDS_PER_PIECE: 6,                                   // time limit for the third star
     MAX_MISSES_FOR_STAR: 2,                                     // allowed misses for the second star
     HINT_MS: 2000,                                              // how long a hint shows the outlines
@@ -62,10 +62,8 @@ const SHAPES = {
     'p3': [1, 3, 1]
 };
 
-// Largest first: the order in which Pieces.split() tries to fit bricks into a layer.
+// The bricks a set can be drawn with (Pieces.fromLayers), largest first.
 const BRICK_FIT_ORDER = ['2x4', '2x3', '2x2', '1x4', '1x3', '1x2', '1x1'];
 
 // Order of shapes in the free-build tray.
 const FREE_TRAY_ORDER = ['1x1', '1x2', '1x3', '1x4', '2x2', '2x3', '2x4', 'p2', 'p3'];
-
-const NEIGHBORS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

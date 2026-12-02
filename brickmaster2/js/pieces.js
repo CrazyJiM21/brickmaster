@@ -5,8 +5,7 @@
  *   shape  key of SHAPES            rot  0 or 1 (a quarter turn around the vertical axis)
  *   x,y,z  its lowest corner cell   c    colour as '#rrggbb'
  *
- *   split()       cuts a voxel blueprint into pieces (the old sets)
- *   fromLayers()  reads a set drawn brick by brick (the NEW sets)
+ *   fromLayers()  reads a set drawn brick by brick (the format is described in schemes.js)
  *   planSteps()   orders the pieces into booklet steps
  *   geometry() / material() / makeMesh()   cached three.js resources
  */
@@ -16,7 +15,7 @@ const Pieces = (() => {
     const edgeGeometries = new Map();
     const boxGeometries = new Map();
     const materials = new Map();
-    const splits = new Map();
+    const parsed = new Map();         // set id -> its pieces
 
     // ---- Geometry of a piece on the grid ----
 
@@ -55,61 +54,16 @@ const Pieces = (() => {
         mesh.scale.setScalar(1);
     }
 
-    // ---- Blueprint -> pieces ----
-
-    // Cuts voxels into pieces. Deterministic: the same blueprint always gives the same pieces.
-    // In every layer, neighbouring voxels of one colour are greedily covered with the largest
-    // brick that fits; leftover single voxels stacked in one colour become pillars.
-    function split(blocks) {
-        const voxels = new Map();
-        blocks.forEach(b => {
-            const k = b.x + ',' + b.y + ',' + b.z;
-            if (!voxels.has(k)) voxels.set(k, { x: b.x, y: b.y, z: b.z, c: b.c.toLowerCase() });
-        });
-
-        const layers = new Map();     // "y|colour" -> voxels
-        voxels.forEach(v => {
-            const k = v.y + '|' + v.c;
-            if (!layers.has(k)) layers.set(k, []);
-            layers.get(k).push(v);
-        });
-
-        const pieces = [];
-        layers.forEach(list => {
-            list.sort((a, b) => a.x - b.x || a.z - b.z);
-            const free = new Set(list.map(v => v.x + ',' + v.z));
-            const { y, c } = list[0];
-            BRICK_FIT_ORDER.forEach(shape => {
-                const [w, , d] = SHAPES[shape];
-                const rots = w === d ? [0] : [0, 1];
-                list.forEach(v => {
-                    for (const rot of rots) {
-                        const sx = rot ? d : w, sz = rot ? w : d;
-                        let fits = true;
-                        for (let i = 0; i < sx && fits; i++)
-                            for (let j = 0; j < sz; j++)
-                                if (!free.has((v.x + i) + ',' + (v.z + j))) { fits = false; break; }
-                        if (!fits) continue;
-                        for (let i = 0; i < sx; i++)
-                            for (let j = 0; j < sz; j++) free.delete((v.x + i) + ',' + (v.z + j));
-                        pieces.push({ shape, rot, x: v.x, y, z: v.z, c });
-                        break;
-                    }
-                });
-            });
-        });
-
-        return mergePillars(pieces, p => p.c).sort(bottomUp);
-    }
+    // ---- Drawn set -> pieces ----
 
     const bottomUp = (a, b) => a.y - b.y || a.x - b.x || a.z - b.z;
 
-    // Joins 1x1 pieces standing on each other into pillars, when `kind` gives them the same value.
-    function mergePillars(pieces, kind) {
+    // Joins 1x1 pieces of one character standing on each other into pillars.
+    function mergePillars(pieces) {
         const out = pieces.filter(p => p.shape !== '1x1');
-        const columns = new Map();    // "x,z,kind" -> single voxels
+        const columns = new Map();    // "x,z,character" -> 1x1 pieces
         pieces.filter(p => p.shape === '1x1').forEach(p => {
-            const k = p.x + ',' + p.z + ',' + kind(p);
+            const k = p.x + ',' + p.z + ',' + p.mark;
             if (!columns.has(k)) columns.set(k, []);
             columns.get(k).push(p);
         });
@@ -137,11 +91,14 @@ const Pieces = (() => {
 
     // ---- Drawn set -> pieces ----
 
-    // Reads a set drawn layer by layer (the format is described in schemes-new.js): in every
+    // Reads a set drawn layer by layer (the format is described in schemes.js): in every
     // layer each group of equal characters is one brick, and 1x1 bricks of one character
     // standing on each other become a pillar.
     function fromLayers(scheme) {
         const fail = text => { throw new Error(`Set "${scheme.name}": ${text}`); };
+        // A key of `colors` lists all the characters drawn in that colour.
+        const colorOf = {};
+        Object.keys(scheme.colors).forEach(marks => [...marks].forEach(mark => { colorOf[mark] = scheme.colors[marks].toLowerCase(); }));
         const depth = scheme.layers[0].length, width = scheme.layers[0][0].length;
         const shiftX = -Math.floor(width / 2), shiftZ = -Math.floor(depth / 2);   // centre the model
         const pieces = [];
@@ -176,14 +133,14 @@ const Pieces = (() => {
                         return (sw === w && sd === d) || (sw === d && sd === w);
                     });
                     if (!shape || group.length !== w * d) fail(`"${mark}" in layer ${y} is not a brick`);
-                    if (!scheme.colors[mark]) fail(`"${mark}" has no colour`);
+                    if (!colorOf[mark]) fail(`"${mark}" has no colour`);
                     pieces.push({
                         shape, rot: SHAPES[shape][0] === w ? 0 : 1,
-                        x: x0 + shiftX, y, z: z0 + shiftZ, c: scheme.colors[mark].toLowerCase(), mark
+                        x: x0 + shiftX, y, z: z0 + shiftZ, c: colorOf[mark], mark
                     });
                 }
         });
-        const result = mergePillars(pieces, p => p.mark).sort(bottomUp);
+        const result = mergePillars(pieces).sort(bottomUp);
         result.forEach(p => { delete p.mark; });
 
         const loose = looseCount(result);
@@ -222,8 +179,8 @@ const Pieces = (() => {
     // ---- Sets ----
 
     function piecesOf(scheme) {
-        if (!splits.has(scheme.id)) splits.set(scheme.id, scheme.layers ? fromLayers(scheme) : split(scheme.blocks));
-        return splits.get(scheme.id);
+        if (!parsed.has(scheme.id)) parsed.set(scheme.id, fromLayers(scheme));
+        return parsed.get(scheme.id);
     }
 
     // Pieces of a set from SCHEMES, as fresh copies with cells, centre and box filled in.
@@ -242,24 +199,14 @@ const Pieces = (() => {
     }
 
     // Groups pieces into steps, bottom-up. A piece can only enter a step when it has something
-    // from an earlier step to hold on to, so every step can be built in any order.
-    //   old voxel sets:            the plate, or any piece it touches, even sideways
-    //   drawn sets (studsOnly):    the plate, or a piece it is joined to by studs - the one it
-    //                              sits on or the one it hangs from
+    // from an earlier step to hold on to by studs - the plate, the piece it sits on or the piece
+    // it hangs from - so every step can be built in any order.
     // Sets piece.step (1-based) and returns the steps as arrays of pieces.
-    function planSteps(pieces, stepSize, studsOnly) {
-        const owner = new Map();
-        pieces.forEach(p => p.cells.forEach(c => owner.set(c.join(','), p)));
+    function planSteps(pieces, stepSize) {
         const placed = new Set();
         const remaining = new Set(pieces);
-        const links = studsOnly ? studLinks(pieces) : null;
-        const supported = studsOnly
-            ? p => p.y === 0 || [...links.get(p)].some(other => placed.has(other))
-            : p => p.y === 0 || p.cells.some(([x, y, z]) =>
-                NEIGHBORS.some(([dx, dy, dz]) => {
-                    const other = owner.get((x + dx) + ',' + (y + dy) + ',' + (z + dz));
-                    return other && other !== p && placed.has(other);
-                }));
+        const links = studLinks(pieces);
+        const supported = p => p.y === 0 || [...links.get(p)].some(other => placed.has(other));
 
         const steps = [];
         while (remaining.size) {
@@ -348,7 +295,7 @@ const Pieces = (() => {
 
     return {
         dims, cellsOf, centerOf, boxOf, applyPose,
-        split, fromLayers, studLinks, forScheme, countFor, planSteps,
+        fromLayers, studLinks, forScheme, countFor, planSteps,
         geometry, boxGeometry, edges, material, makeMesh
     };
 })();

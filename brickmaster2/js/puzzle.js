@@ -26,7 +26,7 @@ const Puzzle = (() => {
         const scheme = SCHEMES[tier].find(x => x.id === id);
         const pieces = Pieces.forScheme(scheme);
         pieces.forEach(p => { p.filled = false; });
-        const steps = Pieces.planSteps(pieces, CFG.STEP_SIZE[tier], !!scheme.layers);
+        const steps = Pieces.planSteps(pieces, CFG.STEP_SIZE[tier]);
 
         // The build zone: the model's footprint plus a margin. It is marked on the plate and
         // drawn in the booklet, so the player can tell where the model stands.

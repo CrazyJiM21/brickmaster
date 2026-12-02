@@ -131,7 +131,6 @@ const UI = (() => {
             card.className = 'bp-card' + (locked ? ' locked' : '');
             card.disabled = locked;
             card.innerHTML =
-                (scheme.badge ? `<span class="bp-badge">${scheme.badge}</span>` : '') +
                 `<span class="bp-icon">${scheme.icon}</span>` +
                 `<span class="bp-name">${scheme.name}</span>` +
                 `<span class="bp-count">${Pieces.countFor(scheme)} pieces</span>` +

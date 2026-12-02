@@ -29,8 +29,10 @@ const Store = (() => {
         }
     }
 
+    // Only the sets that exist now count: a save may still hold stars of sets removed since.
     function totalStars() {
-        return Object.values(data.stars).reduce((sum, n) => sum + n, 0);
+        return Object.values(SCHEMES).reduce((sum, sets) =>
+            sum + sets.reduce((tierSum, scheme) => tierSum + (data.stars[scheme.id] || 0), 0), 0);
     }
 
     // Keeps the best result per set.
