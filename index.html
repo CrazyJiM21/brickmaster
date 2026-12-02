@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brick Master 3D - Puzzle Build</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="brickmaster2/css/style.css">
+</head>
+<body data-mode="free">
+
+    <!-- The WebGL canvas fills the window; build area, tray and dragged piece are all drawn on it. -->
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <header class="top-bar ui-block" id="top-bar">
+            <div class="title">Brick<span>Master</span></div>
+            <div class="top-actions">
+                <div class="star-total" title="Stars earned">★ <b id="star-total">0</b></div>
+                <button class="ui-btn" id="sound-btn" title="Sound on">🔊</button>
+                <button class="ui-btn" id="theme-btn"><span id="theme-icon">☀️</span><span class="btn-text" id="theme-text">Light</span></button>
+                <button class="ui-btn accent" id="library-btn">📖 Library</button>
+                <button class="ui-btn danger" id="reset-btn" title="Clear the free build">🗑<span class="btn-text">Reset</span></button>
+            </div>
+        </header>
+
+        <!-- Instruction panel, puzzle mode only (booklet.js) -->
+        <section id="booklet" class="panel ui-block" hidden>
+            <div class="bk-head">
+                <span class="bk-name" id="bk-name"></span>
+                <span class="bk-time" id="bk-time">0:00</span>
+            </div>
+            <div class="bk-nav">
+                <button class="bk-arrow" id="bk-prev" aria-label="Previous step">◀</button>
+                <span class="bk-step" id="bk-step">Step 1 / 1</span>
+                <button class="bk-arrow" id="bk-next" aria-label="Next step">▶</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="bk-progress"></div></div>
+            <div class="bk-picture" id="bk-picture" title="Click to enlarge"></div>
+            <div class="bk-label">Pieces for this step</div>
+            <div class="bk-parts" id="bk-parts"></div>
+            <div class="bk-msg" id="bk-msg"></div>
+            <div class="bk-foot">
+                <span id="bk-count">0 / 0 pieces</span>
+                <span id="bk-misses">0 misses</span>
+            </div>
+            <div class="bk-actions">
+                <button class="chip-btn" id="bk-hint" title="Shows where the pieces go. Costs the second star.">💡 Hint</button>
+                <button class="chip-btn danger" id="bk-exit">Exit</button>
+            </div>
+        </section>
+
+        <!-- Free-build controls (freebuild.js) -->
+        <section id="controls" class="panel ui-block">
+            <div class="tool-row">
+                <button id="tool-build" class="mode-btn is-build">🔨 Build</button>
+                <button id="tool-delete" class="mode-btn">❌ Delete</button>
+            </div>
+            <div class="color-grid" id="palette"></div>
+        </section>
+
+        <!-- The tray: this element is only the frame, the pieces are drawn on the canvas (tray.js) -->
+        <aside id="tray" class="ui-block">
+            <div class="tray-label"><span id="tray-title">Pieces</span><span id="tray-count"></span></div>
+            <div class="tray-bar" id="tray-bar" hidden></div>
+            <button class="chip-btn" id="rotate-btn" title="Turn the pieces a quarter (R)">⟳ Rotate</button>
+        </aside>
+
+        <!-- Shown while the finished model spins before a puzzle starts -->
+        <section id="cover" class="panel ui-block" hidden>
+            <div class="cover-icon" id="cover-icon"></div>
+            <div>
+                <div class="cover-name" id="cover-name"></div>
+                <div class="cover-count" id="cover-count"></div>
+            </div>
+            <button class="chip-btn accent" id="cover-start">Start ▶</button>
+            <button class="chip-btn" id="cover-cancel" aria-label="Cancel">✕</button>
+        </section>
+
+        <!-- Results card -->
+        <section id="results" class="panel ui-block" hidden>
+            <div class="res-title" id="res-title"></div>
+            <div class="res-stars" id="res-stars"><span>★</span><span>★</span><span>★</span></div>
+            <ul class="res-list" id="res-list"></ul>
+            <div class="res-unlock" id="res-unlock" hidden></div>
+            <div class="res-actions">
+                <button class="chip-btn" id="res-replay">↻ Replay</button>
+                <button class="chip-btn accent" id="res-library">📖 Next set</button>
+                <button class="chip-btn" id="res-free">Free build</button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Library of sets -->
+    <div id="library-backdrop" class="library-backdrop" hidden></div>
+    <section id="library" class="library" hidden>
+        <div class="library-head">
+            <h2 class="menu-title">Engineering Library</h2>
+            <button id="library-close" class="menu-close" aria-label="Close">✕</button>
+        </div>
+        <div class="library-tabs">
+            <button class="tab-btn active" id="tab-easy">Easy</button>
+            <button class="tab-btn" id="tab-medium">Medium</button>
+            <button class="tab-btn" id="tab-hard">Hard</button>
+        </div>
+        <div class="library-lock" id="library-lock" hidden></div>
+        <div class="blueprint-grid" id="library-grid"></div>
+    </section>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- Plain scripts instead of ES modules, so the page also works when opened straight from disk.
+         Order matters only for the first three; see the module map in main.js. -->
+    <script src="brickmaster2/js/config.js"></script>
+    <script src="brickmaster2/js/schemes.js"></script>
+    <script src="brickmaster2/js/schemes-new.js"></script>
+    <script src="brickmaster2/js/tween.js"></script>
+    <script src="brickmaster2/js/sfx.js"></script>
+    <script src="brickmaster2/js/store.js"></script>
+    <script src="brickmaster2/js/pieces.js"></script>
+    <script src="brickmaster2/js/stage.js"></script>
+    <script src="brickmaster2/js/fx.js"></script>
+    <script src="brickmaster2/js/tray.js"></script>
+    <script src="brickmaster2/js/booklet.js"></script>
+    <script src="brickmaster2/js/drag.js"></script>
+    <script src="brickmaster2/js/puzzle.js"></script>
+    <script src="brickmaster2/js/freebuild.js"></script>
+    <script src="brickmaster2/js/ui.js"></script>
+    <script src="brickmaster2/js/main.js"></script>
+</body>
+</html>

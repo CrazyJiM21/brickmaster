@@ -1,0 +1,53 @@
+/*
+ * Entry point: starts every module and runs the frame loop.
+ *
+ * Module map (each file defines one global object):
+ *   config.js    CFG, PALETTE, SHAPES        constants
+ *   schemes.js   SCHEMES                     the old sets, as voxel blueprints
+ *   schemes-new.js  (adds to SCHEMES)        the NEW sets, drawn brick by brick, held by studs
+ *   tween.js     Tween, Ease                 animations
+ *   sfx.js       Sfx                         sounds
+ *   store.js     Store                       localStorage save
+ *   pieces.js    Pieces                      piece model, set -> pieces -> steps, meshes
+ *   stage.js     Stage                       3D build area, camera, grid, rendering
+ *   fx.js        Fx                          confetti
+ *   tray.js      Tray                        the tray of loose pieces
+ *   booklet.js   Booklet                     step-by-step instruction panel
+ *   drag.js      Drag                        dragging a piece from the tray to the build
+ *   puzzle.js    Puzzle                      building a set by instructions
+ *   freebuild.js FreeBuild                   the sandbox
+ *   ui.js        UI                          top bar, library, cover and results cards
+ */
+(function main() {
+    Store.load();
+    Stage.init(document.getElementById('canvas-container'));
+    Tray.init();
+    Booklet.init();
+    Drag.init();
+    FreeBuild.init();
+    UI.init();
+
+    function onResize() {
+        Tray.layout();
+        UI.layoutView();
+        Booklet.resize();
+    }
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    FreeBuild.enter();
+
+    let last = performance.now();
+    function frame(now) {
+        requestAnimationFrame(frame);
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        Tween.tick(now);
+        Fx.tick(dt);
+        Drag.tick();
+        Stage.update();
+        Booklet.tick();
+        Stage.render();
+    }
+    requestAnimationFrame(frame);
+})();

@@ -1,0 +1,497 @@
+/*
+ * Tray: the box of loose pieces next to the build area.
+ *
+ * It is drawn by the main renderer into the rectangle of the #tray element, with its own scene
+ * and a tilted orthographic camera. Two fill modes:
+ *   puzzle  every piece of the set lies separately, shuffled, at a random angle, never overlapping
+ *   free    one of every shape in neat rows, endless supply, all in the chosen colour
+ *
+ * Layout uses two axes: "cross" (fixed by the tray size) and "along" (the scroll direction).
+ * A side panel scrolls along world Z; a bottom strip on narrow screens scrolls along world X.
+ */
+const Tray = (() => {
+    const C = CFG.CELL;
+    const TILT = CFG.TRAY_TILT;
+    const PAD = 6;                        // margin inside the tray, world units
+    const LABEL_PX = 30;                  // room for the caption at the top
+    const DROP_HEIGHT = 260;
+    const BACKGROUNDS = { dark: 0x18181b, light: 0xe4e4e7 };
+    const UP = new THREE.Vector3(0, 1, 0);
+    const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+
+    let el, titleEl, countEl, barEl;
+    let scene, camera, light, raycaster;
+    const group = new THREE.Group();
+    let items = [];                       // { shape, color, piece?, mesh, home, homeQuat, r, taken }
+    let mode = null;                      // 'puzzle' | 'free'
+    let rect = { x: 0, y: 0, w: 1, h: 1 };
+    let axis = 'z';
+    let cross = 100, visible = 100, along = 100, scroll = 0;
+    let background = BACKGROUNDS.dark;
+    let freeRot = 0;
+    let fillToken = 0;                    // invalidates animations of a previous fill
+
+    const pxPerUnit = () => CFG.TRAY_CELL_PX / C;
+
+    function init() {
+        el = document.getElementById('tray');
+        titleEl = document.getElementById('tray-title');
+        countEl = document.getElementById('tray-count');
+        barEl = document.getElementById('tray-bar');
+
+        scene = new THREE.Scene();
+        scene.add(new THREE.AmbientLight(0xaaaaaa));
+        light = new THREE.DirectionalLight(0xffffff, 0.8);
+        light.castShadow = true;
+        light.shadow.mapSize.set(2048, 2048);
+        const cam = light.shadow.camera;
+        cam.left = -420; cam.right = 420; cam.top = 420; cam.bottom = -420;
+        cam.near = 10; cam.far = 1200;
+        light.shadow.bias = -0.0008;
+        light.shadow.normalBias = 0.4;
+        scene.add(light, light.target);
+
+        const floor = new THREE.Mesh(
+            new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2),
+            new THREE.ShadowMaterial({ opacity: 0.32 })
+        );
+        floor.receiveShadow = true;
+        scene.add(floor, group);
+
+        camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2500);
+        raycaster = new THREE.Raycaster();
+
+        el.addEventListener('pointerdown', onPointerDown);
+        el.addEventListener('wheel', onWheel, { passive: false });
+        measure();
+        updateCamera();
+    }
+
+    // ---- Geometry of the tray on screen ----
+
+    function measure() {
+        const box = el.getBoundingClientRect();
+        rect = {
+            x: Math.round(box.left + el.clientLeft), y: Math.round(box.top + el.clientTop),
+            w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight)
+        };
+        const s = pxPerUnit();
+        const spanX = rect.w / s;
+        const spanZ = rect.h / (s * Math.cos(TILT));      // the floor is foreshortened by the tilt
+        axis = rect.w > rect.h * 1.4 ? 'x' : 'z';
+        cross = axis === 'z' ? spanX : spanZ;
+        visible = axis === 'z' ? spanZ : spanX;
+        camera.left = -rect.w / (2 * s);
+        camera.right = rect.w / (2 * s);
+        camera.top = rect.h / (2 * s);
+        camera.bottom = -rect.h / (2 * s);
+        camera.updateProjectionMatrix();
+    }
+
+    function updateCamera() {
+        const maxScroll = Math.max(0, along - visible);
+        scroll = Math.min(Math.max(scroll, 0), maxScroll);
+        const focus = axis === 'z'
+            ? new THREE.Vector3(cross / 2, 0, visible / 2 + scroll)
+            : new THREE.Vector3(visible / 2 + scroll, 0, cross / 2);
+        camera.position.set(focus.x, Math.cos(TILT) * 800, focus.z + Math.sin(TILT) * 800);
+        camera.lookAt(focus);
+        camera.updateMatrixWorld();
+        light.position.set(focus.x - 130, 420, focus.z + 170);
+        light.target.position.copy(focus);
+        light.target.updateMatrixWorld();
+
+        // Scroll indicator
+        if (maxScroll <= 0.5) { barEl.hidden = true; return; }
+        barEl.hidden = false;
+        const size = Math.max(0.12, visible / along) * 100;
+        const start = (scroll / maxScroll) * (100 - size);
+        barEl.style.cssText = axis === 'z'
+            ? `right:3px;top:${start}%;width:4px;height:${size}%`
+            : `bottom:3px;left:${start}%;height:4px;width:${size}%`;
+    }
+
+    function labelPad() {
+        return LABEL_PX / (pxPerUnit() * Math.cos(TILT));
+    }
+
+    function toScreen(point) {
+        const v = point.clone().project(camera);
+        return { x: rect.x + (v.x + 1) / 2 * rect.w, y: rect.y + (1 - v.y) / 2 * rect.h };
+    }
+
+    // ---- Layout ----
+
+    function shuffle(list) {
+        for (let i = list.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [list[i], list[j]] = [list[j], list[i]];
+        }
+        return list;
+    }
+
+    // Do two pieces lying at (ax, az) and (bx, bz) come closer than TRAY_GAP? Each piece is a
+    // rectangle (its footprint, half-sizes hx/hz) turned by its yaw; this is the separating-axis test.
+    function tooClose(a, ax, az, b, bx, bz) {
+        const gap = CFG.TRAY_GAP;
+        const dx = bx - ax, dz = bz - az;
+        if (Math.hypot(dx, dz) >= a.r + b.r + gap) return false;
+        const axes = [a, b].flatMap(it => {
+            const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
+            return [[cos, -sin], [sin, cos]];       // the rectangle's long and short directions
+        });
+        const reach = (it, [x, z]) => {
+            const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
+            return (it.hx + gap / 2) * Math.abs(cos * x - sin * z) + (it.hz + gap / 2) * Math.abs(sin * x + cos * z);
+        };
+        return axes.every(axisDir => Math.abs(dx * axisDir[0] + dz * axisDir[1]) < reach(a, axisDir) + reach(b, axisDir));
+    }
+
+    // Random spots for every item so that none overlap. The tray grows along its scroll axis
+    // until everything fits.
+    function scatter() {
+        const gap = CFG.TRAY_GAP;
+        const alongStart = axis === 'z' ? labelPad() : PAD;
+        const crossStart = axis === 'z' ? PAD : labelPad();
+        const usableCross = cross - crossStart - PAD;
+        const area = items.reduce((sum, it) => sum + (it.hx * 2 + gap) * (it.hz * 2 + gap), 0);
+        let length = Math.max(visible - alongStart - PAD, area / 0.4 / usableCross);
+        const settled = [];
+        shuffle(items.slice()).forEach(it => {
+            for (let tries = 1; ; tries++) {
+                const c = crossStart + it.r + Math.random() * Math.max(0, usableCross - it.r * 2);
+                const a = alongStart + it.r + Math.random() * Math.max(0, length - it.r * 2);
+                const x = axis === 'z' ? c : a, z = axis === 'z' ? a : c;
+                if (settled.every(o => !tooClose(it, x, z, o, o.home.x, o.home.z))) {
+                    it.home = new THREE.Vector3(x, C / 2, z);
+                    settled.push(it);
+                    break;
+                }
+                if (tries % 120 === 0) length *= 1.12;
+            }
+        });
+        along = alongStart + length + PAD;
+    }
+
+    // Neat rows for the free-build tray. Every shape gets a square slot so it can turn in place.
+    function flow() {
+        const gap = 14;
+        const slots = items.map(it => {
+            const [w, h, d] = SHAPES[it.shape];
+            return { it, size: Math.max(w, d) * C, height: h * C, lift: (h - 1) * C * Math.tan(TILT) };
+        });
+        if (axis === 'z') {
+            const rows = [];
+            let row = [], width = 0;
+            slots.forEach(slot => {
+                if (row.length && width + gap + slot.size > cross - PAD * 2) { rows.push(row); row = []; width = 0; }
+                width += (row.length ? gap : 0) + slot.size;
+                row.push(slot);
+            });
+            if (row.length) rows.push(row);
+            let z = labelPad() + 4;
+            rows.forEach(r => {
+                const rowWidth = r.reduce((sum, slot) => sum + slot.size, 0) + gap * (r.length - 1);
+                const depth = Math.max(...r.map(slot => slot.size));
+                z += Math.max(...r.map(slot => slot.lift));
+                let x = (cross - rowWidth) / 2;
+                r.forEach(slot => {
+                    slot.it.home = new THREE.Vector3(x + slot.size / 2, slot.height / 2, z + depth / 2);
+                    x += slot.size + gap;
+                });
+                z += depth + gap;
+            });
+            along = z + PAD;
+        } else {
+            let x = PAD + 8;
+            const z = labelPad() + (cross - labelPad()) / 2;
+            slots.forEach(slot => {
+                slot.it.home = new THREE.Vector3(x + slot.size / 2, slot.height / 2, z);
+                x += slot.size + gap;
+            });
+            along = x + PAD;
+        }
+    }
+
+    // ---- Filling ----
+
+    function clear() {
+        fillToken++;
+        items.forEach(it => group.remove(it.mesh));
+        items = [];
+        scroll = 0;
+        mode = null;
+        updateLabel();
+    }
+
+    // Puzzle mode: pours the pieces in. Calls onDone when the last one has landed.
+    function fillPuzzle(pieces, onDone) {
+        clear();
+        mode = 'puzzle';
+        measure();
+        const token = fillToken;
+        items = pieces.map(p => {
+            const [w, h, d] = SHAPES[p.shape];
+            const lying = h > 1;                       // pillars lie on their side, like in a real pile
+            const hx = (lying ? h : w) * C / 2 + 1;    // half-sizes of the footprint on the tray floor
+            const hz = (lying ? 1 : d) * C / 2 + 1;
+            return {
+                shape: p.shape, color: p.c, lying, hx, hz,
+                r: Math.hypot(hx, hz), yaw: Math.random() * Math.PI * 2, taken: false
+            };
+        });
+        scatter();
+        updateCamera();
+
+        const order = shuffle(items.slice());
+        const stagger = Math.min(40, 1400 / order.length);
+        order.forEach((it, i) => {
+            const mesh = Pieces.makeMesh(it.shape, it.color, 'tray');
+            const quat = new THREE.Quaternion().setFromAxisAngle(UP, it.yaw);
+            if (it.lying) quat.multiply(LYING);
+            mesh.quaternion.copy(quat);
+            mesh.position.copy(it.home);
+            mesh.position.y += DROP_HEIGHT;
+            mesh.visible = false;
+            mesh.userData.item = it;
+            it.mesh = mesh;
+            it.homeQuat = quat.clone();
+            group.add(mesh);
+            Tween.add({
+                delay: i * stagger, duration: 520, ease: Ease.outBounce,
+                update: e => {
+                    if (token !== fillToken) return;
+                    mesh.visible = !it.taken;
+                    mesh.position.set(it.home.x, it.home.y + DROP_HEIGHT * (1 - e), it.home.z);
+                },
+                done: () => {
+                    if (token !== fillToken) return;
+                    if (i % 3 === 0) Sfx.tick();
+                    if (i === order.length - 1 && onDone) onDone();
+                }
+            });
+        });
+        updateLabel();
+    }
+
+    // Free mode: one of every shape, endless supply.
+    function fillFree(color, rot) {
+        clear();
+        mode = 'free';
+        freeRot = rot & 1;
+        measure();
+        items = FREE_TRAY_ORDER.map(shape => ({ shape, color, taken: false }));
+        flow();
+        updateCamera();
+        items.forEach((it, i) => {
+            const mesh = Pieces.makeMesh(it.shape, it.color, 'tray');
+            mesh.position.copy(it.home);
+            mesh.rotation.y = freeRot ? Math.PI / 2 : 0;
+            mesh.scale.setScalar(0.01);
+            mesh.userData.item = it;
+            it.mesh = mesh;
+            group.add(mesh);
+            Tween.add({ delay: i * 25, duration: 260, ease: Ease.outBack, update: e => mesh.scale.setScalar(Math.max(0.01, e)) });
+        });
+        updateLabel();
+    }
+
+    function recolor(color) {
+        if (mode !== 'free') return;
+        items.forEach(it => {
+            it.color = color;
+            it.mesh.material = Pieces.material(color, 'tray');
+        });
+    }
+
+    function setFreeRot(rot) {
+        freeRot = rot & 1;
+        if (mode !== 'free') return;
+        const to = freeRot ? Math.PI / 2 : 0;
+        items.forEach(it => {
+            const from = it.mesh.rotation.y;
+            Tween.add({ duration: 200, update: e => { it.mesh.rotation.y = from + (to - from) * e; } });
+        });
+    }
+
+    function updateLabel() {
+        if (!titleEl) return;
+        titleEl.textContent = mode === 'free' ? 'All shapes' : 'Pieces';
+        countEl.textContent = mode === 'puzzle' ? items.length + ' left' : '';
+    }
+
+    // ---- Taking pieces out and putting them back (used by Drag) ----
+
+    function pick(clientX, clientY) {
+        const ndc = new THREE.Vector2(
+            ((clientX - rect.x) / rect.w) * 2 - 1,
+            -((clientY - rect.y) / rect.h) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(group.children.filter(m => m.visible), false);
+        if (hits.length) return hits[0].object.userData.item;
+        // Small pieces are hard to hit exactly, so accept a near miss.
+        let best = null, bestDistance = 26;
+        items.forEach(it => {
+            if (it.taken) return;
+            const at = toScreen(it.home);
+            const distance = Math.hypot(at.x - clientX, at.y - clientY);
+            if (distance < bestDistance) { bestDistance = distance; best = it; }
+        });
+        return best;
+    }
+
+    // The piece leaves the tray. In puzzle mode its spot stays empty; in free mode it stays.
+    function take(item) {
+        const quat = item.mesh.quaternion.clone();
+        if (mode === 'puzzle') {
+            item.taken = true;
+            item.mesh.visible = false;
+        }
+        return { quat };
+    }
+
+    function putBack(item) {
+        if (!items.includes(item)) return;
+        item.taken = false;
+        const mesh = item.mesh;
+        mesh.visible = true;
+        mesh.position.copy(item.home);
+        mesh.quaternion.copy(item.homeQuat);
+        Tween.add({ duration: 220, ease: Ease.outBack, update: e => mesh.scale.setScalar(0.7 + 0.3 * e) });
+    }
+
+    // The piece was built into the model and is gone from the tray for good.
+    function consume(item) {
+        const index = items.indexOf(item);
+        if (index === -1 || mode !== 'puzzle') return;
+        items.splice(index, 1);
+        group.remove(item.mesh);
+        updateLabel();
+        if (!items.length) {          // nothing left to scroll through
+            along = visible;
+            updateCamera();
+        } else {
+            reveal();
+        }
+    }
+
+    // When the part of the tray in view runs empty, glides over to the nearest pieces still left.
+    function reveal() {
+        const at = it => (axis === 'z' ? it.home.z : it.home.x);
+        const left = items.filter(it => !it.taken);
+        if (!left.length || left.some(it => at(it) > scroll && at(it) < scroll + visible)) return;
+        const middle = scroll + visible / 2;
+        const nearest = left.reduce((a, b) => (Math.abs(at(a) - middle) <= Math.abs(at(b) - middle) ? a : b));
+        const from = scroll;
+        const to = Math.min(Math.max(at(nearest) - visible / 2, 0), Math.max(0, along - visible));
+        const token = fillToken;
+        Tween.add({
+            duration: 450, ease: Ease.inOutCubic,
+            update: e => {
+                if (token !== fillToken) return;
+                scroll = from + (to - from) * e;
+                updateCamera();
+            }
+        });
+    }
+
+    // Where the item's spot is on screen, kept inside the tray even when scrolled away.
+    function slotScreen(item) {
+        const at = toScreen(item.home);
+        return {
+            x: Math.min(rect.x + rect.w - 10, Math.max(rect.x + 10, at.x)),
+            y: Math.min(rect.y + rect.h - 10, Math.max(rect.y + 10, at.y))
+        };
+    }
+
+    // On-screen positions of the pieces lying in the tray. Handy for tests and debugging.
+    function slots() {
+        return items.filter(it => !it.taken).map(it => Object.assign({ shape: it.shape, color: it.color }, toScreen(it.home)));
+    }
+
+    function contains(clientX, clientY) {
+        const box = el.getBoundingClientRect();
+        return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+    }
+
+    // ---- Input ----
+
+    function onPointerDown(e) {
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        const item = pick(e.clientX, e.clientY);
+        const canGrab = mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab();
+        if (item && canGrab) Drag.start(item, e);
+        else startScroll(e);
+    }
+
+    function startScroll(e) {
+        let last = axis === 'z' ? e.clientY : e.clientX;
+        const move = ev => {
+            const now = axis === 'z' ? ev.clientY : ev.clientX;
+            scrollByPx(last - now);
+            last = now;
+        };
+        const stop = () => {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', stop);
+            document.removeEventListener('pointercancel', stop);
+        };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', stop);
+        document.addEventListener('pointercancel', stop);
+    }
+
+    function onWheel(e) {
+        e.preventDefault();
+        scrollByPx(axis === 'z' ? e.deltaY : (e.deltaX || e.deltaY));
+    }
+
+    function scrollByPx(px) {
+        const s = pxPerUnit();
+        scroll += axis === 'z' ? px / (s * Math.cos(TILT)) : px / s;
+        updateCamera();
+    }
+
+    // ---- Resize, theme, drawing ----
+
+    function layout() {
+        const previousAxis = axis, previousCross = cross;
+        measure();
+        const changed = previousAxis !== axis || Math.abs(previousCross - cross) > 1;
+        if (mode === 'puzzle' && items.length && changed) scatter();
+        if (mode === 'free') flow();
+        if (mode) items.forEach(it => it.mesh.position.copy(it.home));
+        updateCamera();
+    }
+
+    // How much of the window the tray takes from the build area.
+    function viewInsets() {
+        const box = el.getBoundingClientRect();
+        return axis === 'z'
+            ? { right: window.innerWidth - box.left, bottom: 0 }
+            : { right: 0, bottom: window.innerHeight - box.top };
+    }
+
+    function setTheme(dark) {
+        background = dark ? BACKGROUNDS.dark : BACKGROUNDS.light;
+    }
+
+    function render(renderer) {
+        const y = window.innerHeight - rect.y - rect.h;       // WebGL counts from the bottom
+        renderer.setViewport(rect.x, y, rect.w, rect.h);
+        renderer.setScissor(rect.x, y, rect.w, rect.h);
+        renderer.setScissorTest(true);
+        renderer.setClearColor(background, 1);
+        renderer.clear();
+        renderer.render(scene, camera);
+        renderer.setScissorTest(false);
+    }
+
+    return {
+        init, layout, viewInsets, setTheme, render,
+        clear, fillPuzzle, fillFree, recolor, setFreeRot,
+        take, putBack, consume, slotScreen, slots, contains
+    };
+})();

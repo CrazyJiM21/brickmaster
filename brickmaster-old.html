@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brick Master 3D - Engineering Library</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #09090b;
+            --ui-bg: rgba(0, 0, 0, 0.6);
+            --card-bg: #27272a;
+            --text-main: #ffffff;
+            --text-dim: #a1a1aa;
+            --border-color: rgba(255,255,255,0.1);
+            --track-bg: #3f3f46;
+            --btn-bg: rgba(39, 39, 42, 0.72);
+            --chip-bg: #27272a;
+        }
+
+        .light-theme {
+            --bg-color: #f4f4f5;
+            --ui-bg: rgba(255, 255, 255, 0.8);
+            --card-bg: #ffffff;
+            --text-main: #18181b;
+            --text-dim: #71717a;
+            --border-color: rgba(0,0,0,0.1);
+            --track-bg: #d4d4d8;
+            --btn-bg: rgba(255, 255, 255, 0.78);
+            --chip-bg: #e4e4e7;
+        }
+
+        body { margin: 0; overflow: hidden; background-color: var(--bg-color); font-family: 'Inter', sans-serif; transition: background-color 0.3s ease; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+        }
+
+        .top-bar {
+            background: var(--ui-bg); backdrop-filter: blur(10px);
+            padding: 10px 20px; display: flex; justify-content: space-between; align-items: center;
+            pointer-events: auto; border-bottom: 1px solid var(--border-color);
+        }
+
+        .title { color: var(--text-main); font-weight: 800; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px; }
+        .title span { color: #f59e0b; }
+
+        #instruction-progress {
+            display: none; position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+            width: 320px; background: var(--card-bg); padding: 12px; border-radius: 12px;
+            pointer-events: auto; text-align: center; border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 50;
+        }
+
+        .progress-track { width: 100%; height: 10px; background: var(--track-bg); border-radius: 5px; margin-top: 8px; overflow: hidden; }
+        .progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #10b981, #34d399); transition: width 0.3s ease; }
+        .progress-count { color: var(--text-main); font-family: ui-monospace, monospace; font-size: 12px; }
+        .action-hint { display: none; margin-top: 8px; font-size: 10px; font-weight: 700; color: var(--text-main); }
+
+        .ui-btn {
+            background: var(--btn-bg); color: var(--text-main); border: 1px solid var(--border-color);
+            padding: 8px 16px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+            display: flex; align-items: center; gap: 8px; cursor: pointer;
+        }
+        .mode-btn {
+            flex: 1; background: var(--chip-bg); color: var(--text-dim); border: none; border-radius: 4px;
+            padding: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .mode-btn.is-build { background: #2563eb; color: #fff; }
+        .mode-btn.is-delete { background: #dc2626; color: #fff; }
+        .menu-title { color: var(--text-main); font-size: 1.25rem; font-weight: 900; }
+        .menu-close { color: var(--text-dim); background: none; border: none; cursor: pointer; font-size: 1.1rem; }
+        .menu-close:hover { color: var(--text-main); }
+        .library-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+
+        .controls-panel {
+            pointer-events: auto; background: var(--ui-bg); backdrop-filter: blur(10px);
+            border-radius: 12px; padding: 15px; margin: 20px; display: flex; flex-direction: column;
+            gap: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); max-width: 280px; border: 1px solid var(--border-color);
+        }
+
+        .color-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .color-btn { width: 28px; height: 28px; border-radius: 4px; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; position: relative; }
+        .color-btn.active { border-color: #3b82f6; transform: scale(1.1); }
+        
+        @keyframes pulse-hint {
+            0% { transform: scale(1.1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { transform: scale(1.3); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { transform: scale(1.1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .color-hint { animation: pulse-hint 0.5s ease-in-out 2; z-index: 10; border-color: #f59e0b !important; }
+
+        .blueprint-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+            z-index: 90; pointer-events: auto;
+        }
+        .blueprint-menu {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: var(--card-bg); padding: 24px; border-radius: 20px; width: 95%; max-width: 1000px;
+            pointer-events: auto; box-shadow: 0 25px 60px rgba(0,0,0,0.3); z-index: 100; border: 1px solid var(--border-color);
+        }
+        
+        .tab-btn { padding: 8px 16px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; cursor: pointer; transition: all 0.2s; }
+        .tab-btn.active { background: #f59e0b; color: #000; }
+        .tab-btn:not(.active) { color: var(--text-dim); }
+
+        .blueprint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 20px; max-height: 60vh; overflow-y: auto; padding: 10px; }
+
+        .bp-card {
+            background: var(--bg-color); padding: 16px 8px; border-radius: 12px; cursor: pointer; transition: all 0.2s;
+            text-align: center; border: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; color: var(--text-main);
+        }
+        .bp-card:hover { transform: translateY(-3px); border-color: #f59e0b; }
+        .bp-icon { font-size: 1.8rem; margin-bottom: 8px; }
+        .bp-name { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .bp-count { font-size: 0.6rem; opacity: 0.5; margin-top: 4px; }
+
+        .success-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            z-index: 300; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto;
+        }
+
+        #preview-container {
+            position: absolute; bottom: 20px; right: 20px; width: 180px; height: 180px;
+            background: var(--ui-bg); backdrop-filter: blur(10px); border: 2px solid #f59e0b;
+            border-radius: 12px; pointer-events: auto; display: none; overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+        .preview-label {
+            position: absolute; top: 5px; left: 8px; font-size: 9px; font-weight: 900;
+            color: #f59e0b; text-transform: uppercase; letter-spacing: 1px; z-index: 10;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div class="top-bar">
+            <div class="flex items-center gap-3">
+                <div class="title">Brick<span>Master</span></div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button class="ui-btn" onclick="toggleTheme()" id="theme-btn"><span id="theme-icon">☀️</span><span id="theme-text">Light Mode</span></button>
+                <button class="bg-amber-500 hover:bg-amber-600 text-black px-4 py-2 rounded text-[10px] font-bold uppercase transition-colors" onclick="toggleBlueprints()">📖 Library</button>
+                <button class="bg-red-500/10 border border-red-500/30 text-red-500 px-4 py-2 rounded text-[10px] font-bold uppercase" onclick="requestReset()">Reset</button>
+            </div>
+        </div>
+
+        <div id="instruction-progress">
+            <div class="flex justify-between items-center mb-1">
+                <span class="text-[10px] uppercase font-bold text-zinc-400" id="model-label">Building...</span>
+                <span class="progress-count" id="progress-text">0 / 0</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="action-hint" id="action-hint"></div>
+            <div class="grid grid-cols-2 gap-2 mt-3">
+                 <button class="text-[10px] bg-amber-500/20 text-amber-500 py-2 rounded font-bold" onclick="validateStructure()">Check</button>
+                 <button class="text-[10px] bg-red-500/10 text-red-500 py-2 rounded font-bold" onclick="cancelInstructions()">Cancel</button>
+            </div>
+        </div>
+
+        <div style="flex-grow: 1;"></div>
+
+        <div class="flex justify-between items-end">
+            <div class="controls-panel">
+                <div class="flex gap-2 mb-1">
+                    <button id="mode-build" class="mode-btn is-build" onclick="setMode('build')">🔨 Build</button>
+                    <button id="mode-delete" class="mode-btn" onclick="setMode('delete')">❌ Delete</button>
+                </div>
+                <div class="color-grid" id="color-palette"></div>
+            </div>
+
+            <div id="preview-container">
+                <div class="preview-label">Blueprint Preview</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="blueprint-backdrop" class="blueprint-backdrop" onclick="toggleBlueprints()"></div>
+    <div class="blueprint-menu" id="blueprint-modal">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="menu-title">Engineering Library</h2>
+            <button onclick="toggleBlueprints()" class="menu-close">✕</button>
+        </div>
+
+        <div class="library-tabs">
+            <button class="tab-btn active" id="tab-easy" onclick="setLibraryTab('easy')">Easy (0-20 bricks)</button>
+            <button class="tab-btn" id="tab-medium" onclick="setLibraryTab('medium')">Medium (21-50 bricks)</button>
+            <button class="tab-btn" id="tab-hard" onclick="setLibraryTab('hard')">Hard (50+ bricks)</button>
+        </div>
+
+        <div class="blueprint-grid" id="blueprint-grid-content"></div>
+    </div>
+
+    <div id="success-overlay" class="success-overlay">
+        <div class="text-6xl mb-4">🏆</div>
+        <h2 class="text-white text-3xl font-black mb-1">Master Build Complete!</h2>
+        <button class="mt-8 bg-blue-600 text-white px-8 py-3 rounded-full font-bold" onclick="closeSuccess()">Continue</button>
+    </div>
+
+<script>
+    const PALETTE = [
+        // Reds and Pinks
+        '#ef4444', '#dc2626', '#ec4899',
+        // Oranges and Ambers
+        '#f97316', '#f59e0b', '#fbbf24', '#eab308', '#92400e', '#b45309',
+        // Yellows and Greens
+        '#22c55e', '#16a34a', '#15803d',
+        // Blues and Cyans
+        '#3b82f6', '#2563eb', '#1e40af', '#06b6d4',
+        // Purples
+        '#8b5cf6', '#a855f7',
+        // Grays and Neutrals
+        '#ffffff', '#000000', '#9ca3af', '#6b7280', '#4b5563', '#374151', '#1f2937', '#111827',
+        // Browns and Others
+        '#78350f', '#451a03', '#134e4a', '#1e1b4b', '#064e3b'
+    ];
+    const BRICK_SIZE = 10;
+    const GRID_SIZE = 500;
+
+    let scene, camera, renderer, controls, raycaster, mouse, gridHelper;
+    let rollOverMesh, rollOverMaterial;
+    let objects = [], bricks = [];
+    let ghostGroup = new THREE.Group();
+    let ghostByKey = new Map();
+    let previewDistance = 60;
+    let hintTimer = null;
+    let checkTimer = null;
+    const GHOST_WAITING = 0.2;
+    const GHOST_READY = 0.58;
+    const GHOST_CHECK = 0.9;
+    const NEIGHBORS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    
+    let previewScene, previewCamera, previewRenderer, previewGroup;
+    
+    let currentMode = 'build', currentColor = PALETTE[0];
+    let activeScheme = null;
+    let completedSteps = 0;
+    let isDark = true;
+
+    // Track pointer for drag-prevention
+    let pointerDownPos = new THREE.Vector2();
+    const DRAG_THRESHOLD = 5;
+
+    function layer(y, xStart, xEnd, zStart, zEnd, color) {
+        let b = [];
+        for(let x=xStart; x<=xEnd; x++) for(let z=zStart; z<=zEnd; z++) b.push({x, y, z, c: color});
+        return b;
+    }
+
+    function patternLayer(y, xStart, xEnd, zStart, zEnd, patternFn) {
+        let b = [];
+        for(let x=xStart; x<=xEnd; x++) 
+            for(let z=zStart; z<=zEnd; z++) {
+                let color = patternFn(x, z);
+                if(color) b.push({x, y, z, c: color});
+            }
+        return b;
+    }
+
+    function checkerboard(y, xStart, xEnd, zStart, zEnd, color1, color2) {
+        return patternLayer(y, xStart, xEnd, zStart, zEnd, (x,z) => 
+            (x+z) % 2 === 0 ? color1 : color2);
+    }
+
+    function gradientLayer(y, xStart, xEnd, zStart, zEnd, colors) {
+        return patternLayer(y, xStart, xEnd, zStart, zEnd, (x,z) => {
+            const range = xEnd - xStart;
+            if (range === 0) return colors[0];
+            const t = (x - xStart) / range;
+            return colors[Math.floor(t * (colors.length-1))];
+        });
+    }
+
+    function circle(y, cx, cz, r, color, fill=false) {
+        let b = [];
+        for(let x=cx-r; x<=cx+r; x++)
+            for(let z=cz-r; z<=cz+r; z++) {
+                const d = Math.sqrt((x-cx)**2 + (z-cz)**2);
+                if(fill ? d <= r : Math.abs(d - r) < 0.5)
+                    b.push({x, y, z, c: color});
+            }
+        return b;
+    }
+
+    function stripes(y, xStart, xEnd, zStart, zEnd, color1, color2, direction='x') {
+        return patternLayer(y, xStart, xEnd, zStart, zEnd, (x,z) => 
+            (direction === 'x' ? x : z) % 2 === 0 ? color1 : color2);
+    }
+
+    function points(y, pointsArray, color) {
+        let b = [];
+        for(let point of pointsArray) {
+            b.push({x: point[0], y: y, z: point[1], c: color});
+        }
+        return b;
+    }
+
+    function cells(color, list) {
+        return list.map(([x, y, z]) => ({x, y, z, c: color}));
+    }
+
+    function solid(x0, x1, z0, z1, y0, y1, color) {
+        let b = [];
+        for (let y = y0; y <= y1; y++)
+            for (let x = x0; x <= x1; x++)
+                for (let z = z0; z <= z1; z++)
+                    b.push({x, y, z, c: color});
+        return b;
+    }
+
+    function column(x, z, y0, y1, color) {
+        return solid(x, x, z, z, y0, y1, color);
+    }
+
+    const SCHEMES = {
+        'easy': [
+            { id: 'ne-rocket', isNew: true, icon: '🚀', name: 'Rocket', blocks: [
+                ...cells('#3b82f6', [[0,2,0]]),
+                ...cells('#ef4444', [[0,4,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]),
+                ...cells('#ffffff', [[0,0,0],[0,1,0],[0,3,0]])
+            ]},
+            { id: 'ne-tulip', isNew: true, icon: '🌷', name: 'Tulip', blocks: [
+                ...cells('#fbbf24', [[0,4,0]]),
+                ...cells('#ec4899', [[0,3,0],[-1,3,0],[1,3,0],[0,3,-1],[0,3,1]]),
+                ...cells('#15803d', [[1,1,0],[1,1,1]]),
+                ...column(0,0,0,2,'#16a34a')
+            ]},
+            { id: 'ne-cactus', isNew: true, icon: '🌵', name: 'Cactus', blocks: [
+                ...cells('#ec4899', [[0,4,0]]),
+                ...cells('#16a34a', [[1,3,0],[1,2,0],[-1,2,0]]),
+                ...column(0,0,0,3,'#16a34a'),
+                ...cells('#eab308', [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]])
+            ]},
+            { id: 'ne-duck', isNew: true, icon: '🦆', name: 'Duck', blocks: [
+                ...cells('#f97316', [[3,2,0]]),
+                ...cells('#f59e0b', [[1,0,1]]),
+                ...cells('#eab308', [
+                    [0,0,0],[1,0,0],[2,0,0],[0,0,1],[2,0,1],
+                    [0,1,0],[2,1,0],[2,1,1],[2,2,0],[2,2,1]
+                ])
+            ]},
+            { id: 'ne-pine', isNew: true, icon: '🌲', name: 'Pine', blocks: [
+                ...cells('#eab308', [[0,5,0]]),
+                ...cells('#22c55e', [[0,4,0]]),
+                ...cells('#16a34a', [[0,3,0],[-1,3,0],[1,3,0],[0,3,-1],[0,3,1]]),
+                ...cells('#15803d', [[0,2,0],[-1,2,0],[1,2,0],[0,2,-1],[0,2,1]]),
+                ...column(0,0,0,1,'#78350f')
+            ]},
+            { id: 'ne-heart', isNew: true, icon: '❤️', name: 'Heart', blocks: [
+                ...cells('#dc2626', [
+                    [0,0,0],
+                    [-1,1,0],[0,1,0],[1,1,0],
+                    [-2,2,0],[-1,2,0],[0,2,0],[1,2,0],[2,2,0],
+                    [-2,3,0],[-1,3,0],[0,3,0],[1,3,0],[2,3,0],
+                    [-1,4,0],[1,4,0]
+                ])
+            ]},
+            { id: 'ne-snowman', isNew: true, icon: '⛄', name: 'Snowman', blocks: [
+                ...cells('#f97316', [[0,3,1]]),
+                ...cells('#1f2937', [[0,5,0],[-1,4,0],[0,4,0],[1,4,0],[0,0,1]]),
+                ...cells('#dc2626', [[1,1,0],[-1,1,0]]),
+                ...cells('#ffffff', [
+                    [0,0,0],[-1,0,0],[1,0,0],[0,0,-1],
+                    [0,1,0],[0,1,1],[0,1,-1],
+                    [0,2,0],[0,3,0]
+                ])
+            ]},
+            { id: 'ne-gift', isNew: true, icon: '🎁', name: 'Gift', blocks: [
+                ...cells('#fbbf24', [[0,2,0]]),
+                ...patternLayer(0,-1,1,-1,1,(x,z) => (x===0 || z===0) ? '#fbbf24' : '#dc2626'),
+                ...patternLayer(1,-1,1,-1,1,(x,z) => (x===0 || z===0) ? '#fbbf24' : '#dc2626')
+            ]},
+            { id: 'ne-cottage', isNew: true, icon: '🏠', name: 'Cottage', blocks: [
+                ...cells('#06b6d4', [[-1,1,1],[1,1,1]]),
+                ...cells('#78350f', [[0,1,1]]),
+                ...column(1,0,2,3,'#4b5563'),
+                ...solid(-1,1,0,1,0,0,'#b45309'),
+                ...solid(-1,1,0,1,1,1,'#9ca3af'),
+                ...solid(-1,1,0,1,2,2,'#dc2626')
+            ]},
+        ],
+        'medium': [
+            { id: 'nm-lighthouse', isNew: true, icon: '🗼', name: 'Lighthouse', blocks: [
+                ...cells('#1f2937', [[0,0,1]]),
+                ...cells('#fbbf24', [[0,6,0]]),
+                ...cells('#f59e0b', [[1,6,0],[-1,6,0],[0,6,1],[0,6,-1]]),
+                ...column(0,0,7,7,'#dc2626'),
+                ...column(0,0,2,2,'#ffffff'),
+                ...column(0,0,3,3,'#dc2626'),
+                ...column(0,0,4,4,'#ffffff'),
+                ...column(0,0,5,5,'#dc2626'),
+                ...solid(-1,1,-1,1,0,0,'#ffffff'),
+                ...solid(-1,1,-1,1,1,1,'#dc2626')
+            ]},
+            { id: 'nm-windmill', isNew: true, icon: '🌀', name: 'Windmill', blocks: [
+                ...cells('#ffffff', [[0,1,0],[0,2,0],[0,3,0],[0,4,0],[0,5,0]]),
+                ...cells('#fbbf24', [[1,5,0],[2,5,0],[-1,5,0],[-2,5,0]]),
+                ...cells('#f59e0b', [[0,5,1],[0,5,2],[0,5,-1],[0,5,-2]]),
+                ...column(0,0,6,6,'#dc2626'),
+                ...cells('#78350f', [[0,0,1]]),
+                ...solid(-2,2,-1,1,0,0,'#9ca3af')
+            ]},
+            { id: 'nm-car', isNew: true, icon: '🚗', name: 'Car', blocks: [
+                ...cells('#fbbf24', [[3,0,-1],[3,0,1]]),
+                ...cells('#111827', [[-2,0,-1],[-2,0,1],[2,0,-1],[2,0,1]]),
+                ...solid(-2,0,-1,1,1,1,'#3b82f6'),
+                ...solid(-3,3,-1,1,0,0,'#dc2626')
+            ]},
+            { id: 'nm-robot', isNew: true, icon: '🤖', name: 'Robot', blocks: [
+                ...column(0,0,7,7,'#ef4444'),
+                ...column(0,0,6,6,'#fbbf24'),
+                ...column(0,0,5,5,'#06b6d4'),
+                ...cells('#9ca3af', [[-2,3,0],[2,3,0]]),
+                ...cells('#06b6d4', [[0,4,1]]),
+                ...solid(-1,1,-1,1,3,4,'#2563eb'),
+                ...cells('#111827', [[-1,0,0],[1,0,0]]),
+                ...column(-1,0,1,2,'#4b5563'),
+                ...column(1,0,1,2,'#4b5563'),
+                ...cells('#4b5563', [[0,2,0]])
+            ]},
+            { id: 'nm-cake', isNew: true, icon: '🎂', name: 'Cake', blocks: [
+                ...cells('#f97316', [[1,4,0]]),
+                ...cells('#fbbf24', [[1,3,0]]),
+                ...cells('#dc2626', [[0,3,0]]),
+                ...cells('#3b82f6', [[1,2,1]]),
+                ...cells('#eab308', [[-1,2,-1]]),
+                ...cells('#22c55e', [[-1,2,1]]),
+                ...cells('#a855f7', [[1,2,-1]]),
+                ...solid(-1,1,-1,1,2,2,'#ffffff'),
+                ...solid(-1,1,-1,1,1,1,'#ec4899'),
+                ...solid(-1,1,-1,1,0,0,'#78350f')
+            ]},
+            { id: 'nm-house', isNew: true, icon: '🏡', name: 'House', blocks: [
+                ...cells('#06b6d4', [[-1,1,1],[1,1,1]]),
+                ...cells('#78350f', [[0,1,1]]),
+                ...column(1,-1,2,3,'#4b5563'),
+                ...solid(-1,1,-1,1,0,0,'#b45309'),
+                ...solid(-1,1,-1,1,1,1,'#9ca3af'),
+                ...solid(-1,1,-1,1,2,2,'#dc2626'),
+                ...solid(-1,1,0,0,3,3,'#ef4444')
+            ]},
+            { id: 'nm-oak', isNew: true, icon: '🌳', name: 'Oak', blocks: [
+                ...cells('#ef4444', [[1,4,0],[-1,4,1]]),
+                ...cells('#eab308', [[0,4,-1]]),
+                ...column(0,0,5,5,'#22c55e'),
+                ...column(0,0,0,3,'#78350f'),
+                ...patternLayer(3,-2,2,-2,2,(x,z) => (Math.abs(x)===2 && Math.abs(z)===2) ? null : ((x + z) % 2 === 0 ? '#15803d' : '#16a34a')),
+                ...solid(-1,1,-1,1,4,4,'#16a34a')
+            ]},
+            { id: 'nm-train', isNew: true, icon: '🚂', name: 'Train', blocks: [
+                ...cells('#fbbf24', [[3,1,-1],[3,1,1]]),
+                ...column(3,0,2,3,'#1f2937'),
+                ...solid(-2,0,-1,1,2,2,'#1e40af'),
+                ...solid(-2,3,-1,1,1,1,'#dc2626'),
+                ...cells('#111827', [[-1,0,-1],[-1,0,1],[2,0,-1],[2,0,1]]),
+                ...solid(-2,3,-1,1,0,0,'#374151')
+            ]},
+        ],
+        'hard': [
+            { id: 'nh-bridge', isNew: true, icon: '🌉', name: 'Bridge', blocks: [
+                ...solid(-5,-5,-1,1,6,6,'#fbbf24'),
+                ...solid(5,5,-1,1,6,6,'#fbbf24'),
+                ...solid(-5,-5,-1,1,1,5,'#4b5563'),
+                ...solid(5,5,-1,1,1,5,'#4b5563'),
+                ...solid(-5,5,-1,-1,1,1,'#9ca3af'),
+                ...solid(-5,5,1,1,1,1,'#9ca3af'),
+                ...solid(-5,5,0,0,0,0,'#b45309'),
+                ...solid(-5,5,-1,1,0,0,'#6b7280')
+            ]},
+            { id: 'nh-keep', isNew: true, icon: '🏰', name: 'Keep', blocks: [
+                ...cells('#dc2626', [[0,6,0]]),
+                ...cells('#fbbf24', [[-2,6,-2],[-2,6,2],[2,6,-2],[2,6,2]]),
+                ...cells('#78350f', [[0,1,2]]),
+                ...cells('#06b6d4', [[-2,2,0],[2,2,0]]),
+                ...column(0,0,1,5,'#9ca3af'),
+                ...column(-2,-2,3,5,'#4b5563'),
+                ...column(-2,2,3,5,'#4b5563'),
+                ...column(2,-2,3,5,'#4b5563'),
+                ...column(2,2,3,5,'#4b5563'),
+                ...patternLayer(1,-2,2,-2,2,(x,z) => (Math.abs(x)===2 || Math.abs(z)===2) ? '#6b7280' : null),
+                ...patternLayer(2,-2,2,-2,2,(x,z) => (Math.abs(x)===2 || Math.abs(z)===2) ? '#6b7280' : null),
+                ...patternLayer(0,-2,2,-2,2,(x,z) => (Math.abs(x)===2 || Math.abs(z)===2) ? '#9ca3af' : '#16a34a')
+            ]},
+            { id: 'nh-starship', isNew: true, icon: '🚀', name: 'Starship', blocks: [
+                ...cells('#f97316', [[0,0,0]]),
+                ...cells('#06b6d4', [[1,6,0],[-1,6,0],[0,6,1],[0,6,-1]]),
+                ...cells('#dc2626', [[2,1,0],[-2,1,0],[0,1,2],[0,1,-2],[2,2,0],[-2,2,0],[0,2,2],[0,2,-2]]),
+                ...solid(-1,1,-1,1,0,1,'#1f2937'),
+                ...solid(-1,1,-1,1,2,2,'#dc2626'),
+                ...solid(-1,1,-1,1,3,3,'#ffffff'),
+                ...solid(-1,1,-1,1,4,4,'#dc2626'),
+                ...solid(-1,1,-1,1,5,5,'#ffffff'),
+                ...solid(-1,1,-1,1,6,6,'#ffffff'),
+                ...solid(-1,1,-1,1,7,7,'#ef4444'),
+                ...column(0,0,8,8,'#fbbf24')
+            ]},
+            { id: 'nh-chapel', isNew: true, icon: '⛪', name: 'Chapel', blocks: [
+                ...cells('#ffffff', [[-1,7,-3],[0,7,-3],[1,7,-3],[0,8,-3]]),
+                ...column(0,-3,4,6,'#fbbf24'),
+                ...cells('#78350f', [[0,1,3]]),
+                ...cells('#06b6d4', [[-1,1,0],[1,1,0],[0,2,-3]]),
+                ...solid(-1,1,-3,3,3,3,'#dc2626'),
+                ...patternLayer(1,-1,1,-3,3,(x,z) => (x===0 && z>-3 && z<3) ? null : '#9ca3af'),
+                ...patternLayer(2,-1,1,-3,3,(x,z) => (x===0 && z>-3 && z<3) ? null : '#9ca3af'),
+                ...solid(-1,1,-3,3,0,0,'#9ca3af')
+            ]},
+            { id: 'nh-pyramid', isNew: true, icon: '🔺', name: 'Pyramid', blocks: [
+                ...cells('#1f2937', [[0,0,3],[0,1,2]]),
+                ...solid(-3,3,-3,3,0,0,'#b45309'),
+                ...solid(-2,2,-2,2,1,1,'#eab308'),
+                ...solid(-1,1,-1,1,2,2,'#fbbf24'),
+                ...column(0,0,3,4,'#f59e0b')
+            ]},
+            { id: 'nh-pagoda', isNew: true, icon: '🏯', name: 'Pagoda', blocks: [
+                ...cells('#78350f', [[0,1,1]]),
+                ...column(0,0,6,7,'#fbbf24'),
+                ...column(0,0,8,8,'#eab308'),
+                ...solid(-1,1,-1,1,1,1,'#fbbf24'),
+                ...solid(-2,2,-2,2,2,2,'#dc2626'),
+                ...solid(-1,1,-1,1,3,3,'#fbbf24'),
+                ...solid(-1,1,-1,1,4,4,'#f59e0b'),
+                ...solid(-2,2,-2,2,5,5,'#dc2626'),
+                ...solid(-2,2,-2,2,0,0,'#9ca3af')
+            ]},
+        ]
+    };
+
+
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x09090b);
+        scene.add(ghostGroup);
+
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 10000);
+        camera.position.set(250, 250, 400);
+
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+
+        makeGrid();
+
+        const planeGeo = new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE);
+        planeGeo.rotateX(-Math.PI / 2);
+        const plane = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ visible: false }));
+        scene.add(plane);
+        objects.push(plane);
+
+        rollOverMaterial = new THREE.MeshBasicMaterial({ color: currentColor, opacity: 0.5, transparent: true });
+        rollOverMesh = new THREE.Mesh(new THREE.BoxGeometry(BRICK_SIZE, BRICK_SIZE, BRICK_SIZE), rollOverMaterial);
+        rollOverMesh.visible = false;
+        scene.add(rollOverMesh);
+
+        scene.add(new THREE.AmbientLight(0xaaaaaa));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(100, 300, 200);
+        scene.add(dirLight);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        resizeRenderer(renderer, window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        
+        const previewContainer = document.getElementById('preview-container');
+        previewScene = new THREE.Scene();
+        previewCamera = new THREE.PerspectiveCamera(45, 1, 1, 1000);
+        previewCamera.position.set(40, 40, 60);
+        
+        previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        resizeRenderer(previewRenderer, 180, 180);
+        previewContainer.appendChild(previewRenderer.domElement);
+        
+        previewGroup = new THREE.Group();
+        previewScene.add(previewGroup);
+        previewScene.add(new THREE.AmbientLight(0xaaaaaa));
+        const pDirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        pDirLight.position.set(20, 50, 20);
+        previewScene.add(pDirLight);
+
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('resize', onResize);
+
+        initUI();
+        animate();
+    }
+
+    function initUI() {
+        const paletteEl = document.getElementById('color-palette');
+        paletteEl.innerHTML = '';
+        PALETTE.forEach((c) => {
+            const btn = document.createElement('div');
+            btn.className = 'color-btn' + (currentColor === c ? ' active' : '');
+            btn.style.backgroundColor = c;
+            btn.dataset.color = c;
+            btn.onclick = () => selectColor(c);
+            paletteEl.appendChild(btn);
+        });
+        setLibraryTab('easy');
+    }
+
+    function toggleTheme() {
+        isDark = !isDark;
+        document.body.classList.toggle('light-theme', !isDark);
+        scene.background.set(isDark ? 0x09090b : 0xf4f4f5);
+        document.getElementById('theme-text').innerText = isDark ? 'Light Mode' : 'Dark Mode';
+        document.getElementById('theme-icon').innerText = isDark ? '☀️' : '🌙';
+        makeGrid();
+    }
+
+    function makeGrid() {
+        if (gridHelper) {
+            scene.remove(gridHelper);
+            gridHelper.geometry.dispose();
+            const materials = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];
+            materials.forEach(material => material.dispose());
+        }
+        gridHelper = isDark
+            ? new THREE.GridHelper(GRID_SIZE, GRID_SIZE / BRICK_SIZE, 0x52525b, 0x27272a)
+            : new THREE.GridHelper(GRID_SIZE, GRID_SIZE / BRICK_SIZE, 0xa1a1aa, 0xd4d4d8);
+        scene.add(gridHelper);
+    }
+
+    function pixelRatio() {
+        return Math.min(window.devicePixelRatio || 1, 2);
+    }
+
+    function resizeRenderer(target, width, height) {
+        target.setPixelRatio(pixelRatio());
+        target.setSize(width, height);
+    }
+
+    function selectColor(hex) {
+        currentColor = hex;
+        if (rollOverMaterial) rollOverMaterial.color.set(hex);
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.color.toLowerCase() === hex.toLowerCase());
+        });
+    }
+
+    function showHint(text) {
+        const el = document.getElementById('action-hint');
+        if (!el) return;
+        clearTimeout(hintTimer);
+        el.textContent = text || '';
+        el.style.display = text ? 'block' : 'none';
+        if (text) hintTimer = setTimeout(() => showHint(''), 1800);
+    }
+
+    function setLibraryTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        const grid = document.getElementById('blueprint-grid-content');
+        grid.innerHTML = '';
+        (SCHEMES[tab] || []).forEach(s => {
+            const card = document.createElement('div');
+            card.className = 'bp-card';
+            card.onclick = () => startInstruction(tab, s.id);
+            
+            const uniqueCount = new Set(s.blocks.map(b => `${b.x},${b.y},${b.z}`)).size;
+            card.innerHTML = `<span class="bp-icon">${s.icon}</span><span class="bp-name">${s.name}</span><span class="bp-count">${uniqueCount} BRICKS</span>`;
+            grid.appendChild(card);
+        });
+    }
+
+    function highlightCorrectColor(hex) {
+        selectColor(hex);
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            if (btn.dataset.color.toLowerCase() === hex.toLowerCase()) {
+                btn.classList.add('color-hint');
+                setTimeout(() => btn.classList.remove('color-hint'), 1400);
+            }
+        });
+        showHint('Right color selected');
+    }
+
+    function startInstruction(tab, id) {
+        clearScene();
+        toggleBlueprints();
+        const scheme = SCHEMES[tab].find(s => s.id === id);
+        
+        // Deduplicate blocks by position
+        const uniqueBlocks = [];
+        const seen = new Set();
+        scheme.blocks.forEach(b => {
+            const key = `${b.x},${b.y},${b.z}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                uniqueBlocks.push(b);
+            }
+        });
+        activeScheme = uniqueBlocks;
+        completedSteps = 0;
+        
+        document.getElementById('instruction-progress').style.display = 'block';
+        document.getElementById('preview-container').style.display = 'block';
+        document.getElementById('model-label').innerText = scheme.name;
+        
+        updateProgressUI();
+        ghostByKey.clear();
+        clearVisualGroup(ghostGroup);
+        clearVisualGroup(previewGroup);
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        activeScheme.forEach(b => {
+            const ghost = new THREE.Mesh(
+                ghostGeo,
+                new THREE.MeshBasicMaterial({ color: b.c, transparent: true, opacity: GHOST_WAITING })
+            );
+            const posX = b.x * BRICK_SIZE + BRICK_SIZE / 2;
+            const posY = b.y * BRICK_SIZE + BRICK_SIZE / 2;
+            const posZ = b.z * BRICK_SIZE + BRICK_SIZE / 2;
+            ghost.position.set(posX, posY, posZ);
+            const posKey = `${b.x},${b.y},${b.z}`;
+            ghost.userData = { isFilled: false, requiredColor: b.c, gridPos: {x: b.x, y: b.y, z: b.z}, posKey: posKey };
+            ghostGroup.add(ghost);
+            ghostByKey.set(posKey, ghost);
+
+            const previewBrick = new THREE.Mesh(
+                previewGeo,
+                new THREE.MeshStandardMaterial({ color: b.c, roughness: 0.3 })
+            );
+            previewBrick.position.set(b.x * 4, b.y * 4, b.z * 4);
+            previewGroup.add(previewBrick);
+
+            minX = Math.min(minX, b.x * 4); maxX = Math.max(maxX, b.x * 4);
+            minY = Math.min(minY, b.y * 4); maxY = Math.max(maxY, b.y * 4);
+            minZ = Math.min(minZ, b.z * 4); maxZ = Math.max(maxZ, b.z * 4);
+        });
+
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+        const centerZ = (minZ + maxZ) / 2;
+        previewGroup.position.set(-centerX, -centerY, -centerZ);
+
+        const halfX = (maxX - minX) / 2 + 2;
+        const halfY = (maxY - minY) / 2 + 2;
+        const halfZ = (maxZ - minZ) / 2 + 2;
+        const radius = Math.sqrt(halfX * halfX + halfY * halfY + halfZ * halfZ);
+        const fov = previewCamera.fov * Math.PI / 180;
+        previewDistance = Math.max(18, (radius / Math.sin(fov / 2)) * 1.35);
+        refreshGhostHints();
+    }
+
+    const brickGeo = new THREE.BoxGeometry(BRICK_SIZE, BRICK_SIZE, BRICK_SIZE);
+    const ghostGeo = new THREE.BoxGeometry(BRICK_SIZE, BRICK_SIZE, BRICK_SIZE);
+    const previewGeo = new THREE.BoxGeometry(4, 4, 4);
+    const studGeo = new THREE.CylinderGeometry(BRICK_SIZE * 0.3, BRICK_SIZE * 0.3, 2, 12);
+    studGeo.translate(0, BRICK_SIZE / 2 + 1, 0);
+
+    // Helper function to convert world position to grid key for exact matching
+    function worldPosToGridKey(worldPos) {
+        const gridX = Math.round((worldPos.x - BRICK_SIZE / 2) / BRICK_SIZE);
+        const gridY = Math.round((worldPos.y - BRICK_SIZE / 2) / BRICK_SIZE);
+        const gridZ = Math.round((worldPos.z - BRICK_SIZE / 2) / BRICK_SIZE);
+        return `${gridX},${gridY},${gridZ}`;
+    }
+
+    function clearVisualGroup(group) {
+        group.children.forEach(child => {
+            if (child.material) child.material.dispose();
+        });
+        group.clear();
+    }
+
+    function releaseBrick(brick) {
+        scene.remove(brick);
+        if (brick.material) brick.material.dispose();
+    }
+
+    function isPlaceable(ghost) {
+        if (ghost.userData.isFilled) return false;
+        const { x, y, z } = ghost.userData.gridPos;
+        if (y === 0) return true;
+        return NEIGHBORS.some(([dx, dy, dz]) => {
+            const neighbor = ghostByKey.get(`${x + dx},${y + dy},${z + dz}`);
+            return neighbor && neighbor.userData.isFilled;
+        });
+    }
+
+    function refreshGhostHints() {
+        if (!activeScheme) return;
+        ghostGroup.children.forEach(ghost => {
+            if (ghost.userData.isFilled) {
+                ghost.visible = false;
+                return;
+            }
+            ghost.visible = true;
+            ghost.material.opacity = isPlaceable(ghost) ? GHOST_READY : GHOST_WAITING;
+        });
+    }
+
+    function addBrick(pos, color) {
+        const posKey = worldPosToGridKey(pos);
+        if (activeScheme) {
+            const ghost = ghostByKey.get(posKey);
+            if (!ghost || ghost.userData.isFilled) return;
+            if (ghost.userData.requiredColor.toLowerCase() !== color.toLowerCase()) {
+                highlightCorrectColor(ghost.userData.requiredColor);
+                return;
+            }
+        } else if (bricks.some(brick => worldPosToGridKey(brick.position) === posKey)) {
+            return;
+        }
+
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3 });
+        const brick = new THREE.Mesh(brickGeo, mat);
+        brick.position.copy(pos);
+        brick.add(new THREE.Mesh(studGeo, mat));
+        scene.add(brick);
+        objects.push(brick);
+        bricks.push(brick);
+
+        if (activeScheme) {
+            const ghost = ghostByKey.get(posKey);
+            if (ghost) {
+                ghost.userData.isFilled = true;
+                completedSteps++;
+                updateProgressUI();
+                refreshGhostHints();
+                if (completedSteps >= activeScheme.length) document.getElementById('success-overlay').style.display = 'flex';
+            }
+        }
+    }
+
+    function removeBrick(brick) {
+        const posKey = worldPosToGridKey(brick.position);
+        const objectIndex = objects.indexOf(brick);
+        const brickIndex = bricks.indexOf(brick);
+        if (objectIndex !== -1) objects.splice(objectIndex, 1);
+        if (brickIndex !== -1) bricks.splice(brickIndex, 1);
+        releaseBrick(brick);
+        if (!activeScheme) return;
+        const ghost = ghostByKey.get(posKey);
+        if (ghost && ghost.userData.isFilled) {
+            ghost.userData.isFilled = false;
+            completedSteps = Math.max(0, completedSteps - 1);
+            updateProgressUI();
+            refreshGhostHints();
+        }
+    }
+
+    function updateProgressUI() {
+        if (!activeScheme) return;
+        document.getElementById('progress-fill').style.width = (completedSteps / activeScheme.length * 100) + '%';
+        document.getElementById('progress-text').innerText = `${completedSteps} / ${activeScheme.length}`;
+    }
+
+    function clearScene() {
+        bricks.forEach(releaseBrick);
+        bricks = [];
+        objects = [objects[0]];
+        cancelInstructions();
+    }
+
+    function requestReset() {
+        if (!bricks.length && !activeScheme) return;
+        if (!confirm('Clear the current build?')) return;
+        clearScene();
+    }
+
+    function cancelInstructions() {
+        clearTimeout(checkTimer);
+        activeScheme = null;
+        ghostByKey.clear();
+        clearVisualGroup(ghostGroup);
+        clearVisualGroup(previewGroup);
+        document.getElementById('instruction-progress').style.display = 'none';
+        document.getElementById('preview-container').style.display = 'none';
+        showHint('');
+    }
+
+    function validateStructure() {
+        if (!activeScheme) return;
+        const placed = new Set(bricks.map(brick => worldPosToGridKey(brick.position)));
+        let missing = 0;
+        ghostGroup.children.forEach(ghost => {
+            const filled = placed.has(ghost.userData.posKey);
+            ghost.userData.isFilled = filled;
+            ghost.visible = !filled;
+            if (!filled) {
+                missing++;
+                ghost.material.opacity = GHOST_CHECK;
+            }
+        });
+        completedSteps = activeScheme.length - missing;
+        updateProgressUI();
+        if (missing === 0) {
+            showHint('All bricks are in place');
+            document.getElementById('success-overlay').style.display = 'flex';
+            return;
+        }
+        const ready = ghostGroup.children.filter(ghost => !ghost.userData.isFilled && isPlaceable(ghost)).length;
+        showHint(`${missing} left · ${ready} can be placed now`);
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(refreshGhostHints, 1400);
+    }
+
+    function setMode(m) {
+        currentMode = m;
+        document.getElementById('mode-build').className = 'mode-btn' + (m === 'build' ? ' is-build' : '');
+        document.getElementById('mode-delete').className = 'mode-btn' + (m === 'delete' ? ' is-delete' : '');
+        rollOverMesh.visible = false;
+    }
+
+    function toggleBlueprints() {
+        const modal = document.getElementById('blueprint-modal');
+        const backdrop = document.getElementById('blueprint-backdrop');
+        const open = modal.style.display !== 'block';
+        modal.style.display = open ? 'block' : 'none';
+        backdrop.style.display = open ? 'block' : 'none';
+    }
+
+    function closeSuccess() { document.getElementById('success-overlay').style.display = 'none'; cancelInstructions(); }
+
+    function pointerToMouse(e) {
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+    }
+
+    function resolveHit(hit) {
+        let object = hit.object;
+        const point = hit.point.clone();
+        const normal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
+        if (object.parent && bricks.includes(object.parent)) {
+            object = object.parent;
+            normal.set(0, 1, 0);
+            point.copy(object.position);
+            point.y += BRICK_SIZE / 2;
+        }
+        return { object, point, normal };
+    }
+
+    function cellFrom(point, normal) {
+        return new THREE.Vector3().copy(point).add(normal).divideScalar(BRICK_SIZE).floor().multiplyScalar(BRICK_SIZE).addScalar(BRICK_SIZE / 2);
+    }
+
+    function uiBlocksPointer(e) {
+        if (document.getElementById('success-overlay').style.display === 'flex') return true;
+        if (document.getElementById('blueprint-modal').style.display === 'block') return true;
+        return !!(e.target.closest && e.target.closest('#ui-layer, .blueprint-menu, .blueprint-backdrop, #success-overlay'));
+    }
+
+    function onMove(e) {
+        pointerToMouse(e);
+        if (currentMode !== 'build' || uiBlocksPointer(e)) {
+            rollOverMesh.visible = false;
+            return;
+        }
+        const hits = raycaster.intersectObjects(objects, true);
+        if (!hits.length) {
+            rollOverMesh.visible = false;
+            return;
+        }
+        const hit = resolveHit(hits[0]);
+        rollOverMesh.position.copy(cellFrom(hit.point, hit.normal));
+        rollOverMaterial.color.set(currentColor);
+        rollOverMaterial.opacity = 0.5;
+        const posKey = worldPosToGridKey(rollOverMesh.position);
+        if (activeScheme) {
+            const ghost = ghostByKey.get(posKey);
+            rollOverMesh.visible = !!(ghost && !ghost.userData.isFilled && isPlaceable(ghost));
+        } else {
+            rollOverMesh.visible = !bricks.some(brick => worldPosToGridKey(brick.position) === posKey);
+        }
+    }
+
+    function onPointerDown(e) {
+        pointerDownPos.set(e.clientX, e.clientY);
+    }
+
+    function onPointerUp(e) {
+        if (uiBlocksPointer(e)) return;
+        
+        const distance = pointerDownPos.distanceTo(new THREE.Vector2(e.clientX, e.clientY));
+        if (distance > DRAG_THRESHOLD) return;
+
+        pointerToMouse(e);
+        const hits = raycaster.intersectObjects(objects, true);
+        if (!hits.length) return;
+        const hit = resolveHit(hits[0]);
+        if (currentMode === 'delete' && hit.object !== objects[0] && bricks.includes(hit.object)) {
+            removeBrick(hit.object);
+        } else if (currentMode === 'build') {
+            addBrick(cellFrom(hit.point, hit.normal), currentColor);
+        }
+    }
+
+    function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        resizeRenderer(renderer, window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        if (activeScheme) {
+            const direction = camera.position.clone();
+            if (direction.lengthSq() < 0.0001) direction.set(1, 1, 1);
+            previewCamera.position.copy(direction.normalize().multiplyScalar(previewDistance));
+            previewCamera.lookAt(0, 0, 0);
+            previewRenderer.render(previewScene, previewCamera);
+        }
+        renderer.render(scene, camera);
+    }
+
+    init();
+</script>
+</body>
+</html>
