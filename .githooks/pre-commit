@@ -1,0 +1,4 @@
+#!/bin/sh
+# Keeps the ?v= marks in index.html in step with the files being committed,
+# so a deploy is visible after a plain page reload. See tools/stamp-version.js.
+node tools/stamp-version.js --staged && git add index.html

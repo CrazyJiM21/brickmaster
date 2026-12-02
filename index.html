@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="brickmaster2/css/style.css">
+    <link rel="stylesheet" href="brickmaster2/css/style.css?v=f052dc89">
 </head>
 <body data-mode="free">
 
@@ -115,22 +115,25 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
     <!-- Plain scripts instead of ES modules, so the page also works when opened straight from disk.
-         Order matters only for the first three; see the module map in main.js. -->
-    <script src="brickmaster2/js/config.js"></script>
-    <script src="brickmaster2/js/schemes.js"></script>
-    <script src="brickmaster2/js/schemes-new.js"></script>
-    <script src="brickmaster2/js/tween.js"></script>
-    <script src="brickmaster2/js/sfx.js"></script>
-    <script src="brickmaster2/js/store.js"></script>
-    <script src="brickmaster2/js/pieces.js"></script>
-    <script src="brickmaster2/js/stage.js"></script>
-    <script src="brickmaster2/js/fx.js"></script>
-    <script src="brickmaster2/js/tray.js"></script>
-    <script src="brickmaster2/js/booklet.js"></script>
-    <script src="brickmaster2/js/drag.js"></script>
-    <script src="brickmaster2/js/puzzle.js"></script>
-    <script src="brickmaster2/js/freebuild.js"></script>
-    <script src="brickmaster2/js/ui.js"></script>
-    <script src="brickmaster2/js/main.js"></script>
+         Order matters only for the first three; see the module map in main.js.
+         The ?v= marks (here and on the stylesheet) are hashes of the files: a changed file gets a
+         new address and is not taken from the browser cache. They are set on every commit by
+         tools/stamp-version.js, never by hand. -->
+    <script src="brickmaster2/js/config.js?v=443cf8b7"></script>
+    <script src="brickmaster2/js/schemes.js?v=80add131"></script>
+    <script src="brickmaster2/js/schemes-new.js?v=ba3ec376"></script>
+    <script src="brickmaster2/js/tween.js?v=ea6eca54"></script>
+    <script src="brickmaster2/js/sfx.js?v=9c9abc4d"></script>
+    <script src="brickmaster2/js/store.js?v=97d7e1c7"></script>
+    <script src="brickmaster2/js/pieces.js?v=79ada199"></script>
+    <script src="brickmaster2/js/stage.js?v=84a9db03"></script>
+    <script src="brickmaster2/js/fx.js?v=d0326a8e"></script>
+    <script src="brickmaster2/js/tray.js?v=ab1b7f67"></script>
+    <script src="brickmaster2/js/booklet.js?v=21ca40bc"></script>
+    <script src="brickmaster2/js/drag.js?v=0cac8fd0"></script>
+    <script src="brickmaster2/js/puzzle.js?v=9af98618"></script>
+    <script src="brickmaster2/js/freebuild.js?v=9cb78bb7"></script>
+    <script src="brickmaster2/js/ui.js?v=144ce66a"></script>
+    <script src="brickmaster2/js/main.js?v=213377d6"></script>
 </body>
 </html>
