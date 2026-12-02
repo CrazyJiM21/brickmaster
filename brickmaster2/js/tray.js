@@ -13,8 +13,9 @@ const Tray = (() => {
     const C = CFG.CELL;
     const TILT = CFG.TRAY_TILT;
     const PAD = 6;                        // margin inside the tray, world units
-    const LABEL_PX = 30;                  // room for the caption at the top
+    const LABEL_PX = { z: 30, x: 20 };    // room for the caption at the top: side tray, bottom strip
     const DROP_HEIGHT = 260;
+    const REVEAL_BELOW = 3;               // fewer pieces than this in view: the tray moves on by itself
     const BACKGROUNDS = { dark: 0x18181b, light: 0xe4e4e7 };
     const UP = new THREE.Vector3(0, 1, 0);
     const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
@@ -31,7 +32,9 @@ const Tray = (() => {
     let freeRot = 0;
     let fillToken = 0;                    // invalidates animations of a previous fill
 
-    const pxPerUnit = () => CFG.TRAY_CELL_PX / C;
+    // On-screen size of one cell: smaller in the bottom strip, where room is scarce.
+    const cellPx = () => (axis === 'x' ? CFG.TRAY_STRIP_CELL_PX : CFG.TRAY_CELL_PX);
+    const pxPerUnit = () => cellPx() / C;
 
     function init() {
         el = document.getElementById('tray');
@@ -75,10 +78,10 @@ const Tray = (() => {
             x: Math.round(box.left + el.clientLeft), y: Math.round(box.top + el.clientTop),
             w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight)
         };
+        axis = rect.w > rect.h * 1.4 ? 'x' : 'z';
         const s = pxPerUnit();
         const spanX = rect.w / s;
         const spanZ = rect.h / (s * Math.cos(TILT));      // the floor is foreshortened by the tilt
-        axis = rect.w > rect.h * 1.4 ? 'x' : 'z';
         cross = axis === 'z' ? spanX : spanZ;
         visible = axis === 'z' ? spanZ : spanX;
         camera.left = -rect.w / (2 * s);
@@ -112,7 +115,7 @@ const Tray = (() => {
     }
 
     function labelPad() {
-        return LABEL_PX / (pxPerUnit() * Math.cos(TILT));
+        return LABEL_PX[axis] / (pxPerUnit() * Math.cos(TILT));
     }
 
     function toScreen(point) {
@@ -155,7 +158,8 @@ const Tray = (() => {
         const crossStart = axis === 'z' ? PAD : labelPad();
         const usableCross = cross - crossStart - PAD;
         const area = items.reduce((sum, it) => sum + (it.hx * 2 + gap) * (it.hz * 2 + gap), 0);
-        let length = Math.max(visible - alongStart - PAD, area / 0.4 / usableCross);
+        const density = axis === 'x' ? 0.5 : 0.4;     // the low strip is packed tighter, to show more
+        let length = Math.max(visible - alongStart - PAD, area / density / usableCross);
         const settled = [];
         shuffle(items.slice()).forEach(it => {
             for (let tries = 1; ; tries++) {
@@ -376,15 +380,28 @@ const Tray = (() => {
         }
     }
 
-    // When the part of the tray in view runs empty, glides over to the nearest pieces still left.
+    // When the part of the tray in view runs low on pieces, glides to where the most of the
+    // remaining ones can be seen at once, so the player is not left staring at an empty tray.
     function reveal() {
         const at = it => (axis === 'z' ? it.home.z : it.home.x);
         const left = items.filter(it => !it.taken);
-        if (!left.length || left.some(it => at(it) > scroll && at(it) < scroll + visible)) return;
-        const middle = scroll + visible / 2;
-        const nearest = left.reduce((a, b) => (Math.abs(at(a) - middle) <= Math.abs(at(b) - middle) ? a : b));
+        const inView = start => left.filter(it => at(it) > start && at(it) < start + visible).length;
+        if (!left.length || inView(scroll) >= Math.min(REVEAL_BELOW, left.length)) return;
+        const maxScroll = Math.max(0, along - visible);
+        let to = scroll, most = inView(scroll);
+        left.forEach(it => {
+            // Views that start right before this piece or end right after it.
+            [at(it) - it.r - PAD, at(it) + it.r + PAD - visible].forEach(raw => {
+                const start = Math.min(Math.max(raw, 0), maxScroll);
+                const count = inView(start);
+                if (count > most || (count === most && Math.abs(start - scroll) < Math.abs(to - scroll))) {
+                    to = start;
+                    most = count;
+                }
+            });
+        });
+        if (to === scroll) return;
         const from = scroll;
-        const to = Math.min(Math.max(at(nearest) - visible / 2, 0), Math.max(0, along - visible));
         const token = fillToken;
         Tween.add({
             duration: 450, ease: Ease.inOutCubic,
@@ -490,7 +507,7 @@ const Tray = (() => {
     }
 
     return {
-        init, layout, viewInsets, setTheme, render,
+        init, layout, viewInsets, cellPx, setTheme, render,
         clear, fillPuzzle, fillFree, recolor, setFreeRot,
         take, putBack, consume, slotScreen, slots, contains
     };

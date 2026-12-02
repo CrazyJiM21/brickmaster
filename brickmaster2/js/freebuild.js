@@ -25,11 +25,15 @@ const FreeBuild = (() => {
         });
     }
 
-    function enter() {
+    // Opens the sandbox with the saved build on the plate. When `start` is given (the pieces of
+    // a set the player has just finished), those are put on the plate instead. They take the
+    // place of the saved build only when the player changes something: until then the old
+    // build stays in Store, so just looking at a finished model costs nothing.
+    function enter(start) {
         active = true;
         UI.setMode('free');
         Stage.clear();
-        Store.data.sandbox.forEach(p => Stage.addPiece(p));
+        (start || Store.data.sandbox).forEach(p => Stage.addPiece(p));
         Tray.fillFree(color, rot);
         UI.layoutView();
         Stage.home();
@@ -39,6 +43,7 @@ const FreeBuild = (() => {
     function leave() {
         active = false;
         Stage.clear();
+        Tray.clear();           // the shapes must not lie around while a set shows its cover
     }
 
     function save() {

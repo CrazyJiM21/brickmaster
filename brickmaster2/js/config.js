@@ -24,7 +24,8 @@ const CFG = {
     ZONE_MARGIN: 1,                                             // cells around the model in the build zone
 
     // Tray
-    TRAY_CELL_PX: 22,         // on-screen size of one cell in the tray
+    TRAY_CELL_PX: 22,         // on-screen size of one cell in the side tray
+    TRAY_STRIP_CELL_PX: 18,   // the same in the bottom strip on narrow screens
     TRAY_TILT: Math.PI / 6,   // tray camera tilt from straight down
     TRAY_GAP: 8,              // minimum distance between two pieces in the tray, world units
 

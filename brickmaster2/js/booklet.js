@@ -11,6 +11,7 @@ const Booklet = (() => {
     const C = CFG.CELL;
     const THUMB_PX_PER_UNIT = 1.5;
     const NARROW_SCREEN = 760;      // px; same breakpoint as the stylesheet
+    const SMALL_PICTURE = 110;      // px; below this the step picture is only a thumbnail
     const THEMES = {
         dark: { line: 0xffffff, dim: 0x52525b, plate: 0x2c2c33 },
         light: { line: 0x18181b, dim: 0xc4c4cc, plate: 0xd4d4d8 }
@@ -110,7 +111,9 @@ const Booklet = (() => {
     function fitDistance() {
         const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-        distance = s.radius / Math.sin(Math.min(vertical, horizontal)) * 1.08;
+        // A thumbnail-sized picture is framed tighter: there the model matters more than the margin.
+        const small = pictureSize.w && Math.min(pictureSize.w, pictureSize.h) < SMALL_PICTURE;
+        distance = s.radius / Math.sin(Math.min(vertical, horizontal)) * (small ? 0.8 : 1.08);
     }
 
     // ---- Step display ----
@@ -195,7 +198,7 @@ const Booklet = (() => {
             if (p.filled) g.done++;
         });
         dom.parts.innerHTML = '';
-        const scale = window.innerWidth <= NARROW_SCREEN ? 0.75 : 1;    // smaller thumbnails on phones
+        const scale = window.innerWidth <= NARROW_SCREEN ? 0.6 : 1;     // smaller thumbnails on phones
         groups.forEach(g => {
             const image = thumb(g.shape, g.color);
             const size = Math.round(image.size * scale);

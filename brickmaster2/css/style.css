@@ -12,7 +12,7 @@
     --chip-bg: #27272a;
     --accent: #f59e0b;
     --tray-w: 300px;      /* side tray width (wide screens) */
-    --tray-h: 30vh;       /* bottom tray height (narrow screens) */
+    --tray-h: min(22vh, 170px);   /* bottom tray height (narrow screens) */
     --bar-h: 52px;
 }
 
@@ -136,15 +136,17 @@ body[data-mode="puzzle"] #rotate-btn { display: none; }
 }
 .bk-arrow:disabled { opacity: 0.3; }
 .bk-picture {
-    height: 170px; border-radius: 8px; overflow: hidden; cursor: zoom-in;
+    position: relative; height: 170px; border-radius: 8px; overflow: hidden; cursor: zoom-in;
     background: var(--bg-color); border: 2px solid var(--accent);
 }
 #booklet.big .bk-picture { height: 320px; cursor: zoom-out; }
-.bk-picture canvas { width: 100%; height: 100%; display: block; }
+/* Out of the flow, so the drawing never dictates the size of its box. */
+.bk-picture canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bk-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
 .bk-parts {
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; min-height: 58px;
-    padding: 8px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg);
+    padding: 8px; border: 1px solid var(--border-color); border-radius: 8px;
+    background: var(--track-bg);      /* a middle grey: both white and black pieces stand out on it */
 }
 .part { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .part img { display: block; }
@@ -255,25 +257,64 @@ body[data-mode="puzzle"] #controls { display: none; }
     .ui-btn { padding: 7px 8px; }
     .btn-text { display: none; }
 
-    #tray { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: var(--tray-h); }
+    #tray { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: var(--tray-h); border-width: 4px; }
+    .tray-label { top: 4px; }
 
-    /* The booklet becomes a strip across the top: picture on the left, the step's pieces on the right. */
-    #booklet, #booklet.big {
+    /* The booklet shrinks to a low strip across the top, so the build area stays as large as
+       possible: the step picture on the left; next to it the step switch, the clock and the
+       buttons, and under them the pieces of the step. Tapping the picture enlarges it. */
+    #booklet {
         top: calc(var(--bar-h) + 6px); left: 8px; right: 8px; width: auto; padding: 8px;
-        display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 5px 10px;
+        display: grid; gap: 5px 6px; align-items: center;
+        grid-template-columns: 78px 28px minmax(0, 1fr) 28px auto auto auto;
+        grid-template-areas:
+            "pic prev  step  next  time  hint  exit"
+            "pic parts parts parts parts parts parts"
+            "bar bar   bar   bar   bar   bar   bar";
     }
-    #booklet > * { grid-column: 2; }
-    #booklet > .bk-head, #booklet > .bk-nav, #booklet > .progress-track { grid-column: 1 / -1; }
-    #booklet > .bk-picture { grid-column: 1; grid-row: 4 / span 5; height: auto; min-height: 108px; }
-    .bk-parts { min-height: 46px; padding: 6px; flex-wrap: nowrap; overflow-x: auto; }
-    .part { flex: none; }
-    /* Enlarged picture: everything stacks in one column. */
-    #booklet.big { grid-template-columns: minmax(0, 1fr); }
-    #booklet.big > * { grid-column: 1; }
-    #booklet.big > .bk-picture { grid-row: auto; height: 240px; }
+    #booklet.big {
+        width: auto;
+        grid-template-columns: 28px minmax(0, 1fr) 28px auto auto auto;
+        grid-template-areas:
+            "prev  step  next  time  hint  exit"
+            "pic   pic   pic   pic   pic   pic"
+            "parts parts parts parts parts parts"
+            "bar   bar   bar   bar   bar   bar";
+    }
+    .bk-head, .bk-nav, .bk-actions { display: contents; }      /* their children join the grid */
+    .bk-name, .bk-label, .bk-foot { display: none; }
+    #bk-prev { grid-area: prev; }
+    #bk-step { grid-area: step; text-align: center; font-size: 11px; white-space: nowrap; overflow: hidden; }
+    #bk-next { grid-area: next; }
+    #bk-time { grid-area: time; }
+    #bk-hint { grid-area: hint; }
+    #bk-exit { grid-area: exit; }
+    .bk-arrow { height: 26px; }
+    #booklet .chip-btn { padding: 5px 9px; }
+    #booklet .progress-track { grid-area: bar; height: 4px; }
+    .bk-picture { grid-area: pic; align-self: stretch; height: auto; }
+    #booklet.big .bk-picture { height: 220px; }
+    .bk-parts {
+        grid-area: parts; min-height: 44px; padding: 4px 8px; gap: 12px;
+        flex-wrap: nowrap; align-items: center; overflow-x: auto;
+    }
+    .part { flex: none; flex-direction: row; align-items: center; gap: 4px; }
+    /* Notes like "Not there" drop down below the strip instead of taking a line inside it. */
+    .bk-msg {
+        position: absolute; top: calc(100% + 6px); left: 0; min-height: 0; padding: 5px 9px;
+        border-radius: 8px; background: var(--card-bg); border: 1px solid var(--border-color);
+    }
+    .bk-msg:empty { display: none; }
 
-    #controls { left: 8px; bottom: calc(var(--tray-h) + 16px); width: 176px; padding: 8px; gap: 8px; }
-    .color-grid { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+    /* Free-build controls: one row above the tray, the colours scroll sideways. */
+    #controls {
+        left: 8px; right: 8px; bottom: calc(var(--tray-h) + 14px); width: auto; padding: 6px;
+        flex-direction: row; align-items: center; gap: 8px;
+    }
+    .tool-row { flex: none; gap: 6px; }
+    .mode-btn { padding: 7px 9px; font-size: 11px; white-space: nowrap; }
+    .color-grid { display: flex; flex: 1; min-width: 0; gap: 6px; padding: 4px; overflow-x: auto; }
+    .color-btn { flex: none; width: 26px; height: 26px; }
 
     #cover, #results { left: 50%; }
     #cover { top: auto; bottom: calc(var(--tray-h) + 16px); }

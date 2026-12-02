@@ -53,7 +53,7 @@ const Drag = (() => {
             shape: item.shape, color: item.color,
             rot: free ? FreeBuild.rot() : 0,
             startQuat: quat,
-            startScale: clampScale(CFG.TRAY_CELL_PX / Stage.cellPxAt(at)),
+            startScale: clampScale(Tray.cellPx() / Stage.cellPxAt(at)),
             progress: 0,
             zone: 'tray', hit: null, target: null, placement: null
         };
@@ -181,7 +181,7 @@ const Drag = (() => {
         const from = d.mesh.position.clone();
         const fromQuat = d.mesh.quaternion.clone();
         const fromScale = d.mesh.scale.x;
-        const toScale = clampScale(CFG.TRAY_CELL_PX / Stage.cellPxAt(to));
+        const toScale = clampScale(Tray.cellPx() / Stage.cellPxAt(to));
         Tween.add({
             duration: 260, ease: Ease.inOutCubic,
             update: e => {
