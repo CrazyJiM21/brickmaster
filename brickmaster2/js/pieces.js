@@ -282,8 +282,20 @@ const Pieces = (() => {
     // three.js re-validates a material every time it meets a different light setup.
     function material(color, pool = 'main') {
         const k = pool + color;
-        if (!materials.has(k)) materials.set(k, new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0 }));
+        if (!materials.has(k)) {
+            materials.set(k, new THREE.MeshStandardMaterial({ color: plasticColor(color), roughness: 0.35, metalness: 0 }));
+        }
         return materials.get(k);
+    }
+
+    // The colour a brick is painted with. Pure white burns out under the lights: its top and its
+    // lit sides come out equally white, and white bricks melt into one blob. So nothing is painted
+    // lighter than CFG.SOFT_WHITE, which leaves the lights room to shade the faces differently.
+    function plasticColor(color) {
+        const paint = new THREE.Color(color);
+        const lightest = Math.min(paint.r, paint.g, paint.b);
+        if (lightest > CFG.SOFT_WHITE) paint.multiplyScalar(CFG.SOFT_WHITE / lightest);
+        return paint;
     }
 
     function makeMesh(shape, color, pool = 'main') {

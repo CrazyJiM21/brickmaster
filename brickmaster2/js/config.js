@@ -12,6 +12,7 @@ const CFG = {
     GAP: 0.25,                // pieces are this much narrower than their cells, so seams stay visible
     STUD_RADIUS: 3,
     STUD_HEIGHT: 2,
+    SOFT_WHITE: 0.76,         // the lightest a brick is painted (1 = pure white), see Pieces.material
 
     // Puzzle rules, per difficulty tier
     STEP_SIZE: { easy: 3, medium: 4, hard: 5 },                 // pieces per booklet step
