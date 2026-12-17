@@ -223,7 +223,7 @@ body[data-mode="puzzle"] #controls { display: none; }
 .res-list li span { flex: 1; }
 .res-list li em { font-style: normal; font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-dim); }
 .res-unlock { margin-bottom: 12px; padding: 6px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; font-size: 12px; }
-.res-actions { display: flex; gap: 8px; justify-content: center; }
+.res-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 
 /* ---------- Library ---------- */
 

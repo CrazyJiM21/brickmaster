@@ -10,7 +10,7 @@
  */
 const Puzzle = (() => {
     const C = CFG.CELL;
-    // The view after "Free build" on a finished set: wider than the model, to leave room to build.
+    // The view after copying on a finished set: wider than the model, to leave room to build.
     const KEEP_VIEW_SCALE = 1.5, KEEP_VIEW_MIN = 90;
     const outlineGroup = new THREE.Group();
     const zoneGroup = new THREE.Group();
@@ -72,18 +72,16 @@ const Puzzle = (() => {
         s = null;
     }
 
-    // Leaves the puzzle and goes back to the free build. With keepModel the pieces built so far
-    // stay on the plate, so a finished model can be looked at and built upon.
-    function exit(keepModel) {
-        if (!keepModel || !s) {
-            teardown();
-            FreeBuild.enter();
-            return;
-        }
-        const model = Stage.pieces().map(p => ({ shape: p.shape, rot: p.rot, x: p.x, y: p.y, z: p.z, c: p.c }));
-        const center = s.center.clone(), radius = s.radius;
+    function exit() {
         teardown();
-        FreeBuild.enter(model);
+        FreeBuild.enter();
+    }
+
+    function editCopy() {
+        if (!s || s.phase !== 'done') return;
+        const center = s.center.clone(), radius = s.radius;
+        Store.createBuild(s.scheme.name + ' — копия', FreeBuild.snapshot());
+        exit();
         Stage.frame(center, Math.max(radius * KEEP_VIEW_SCALE, KEEP_VIEW_MIN));
     }
 
@@ -280,5 +278,5 @@ const Puzzle = (() => {
         });
     }
 
-    return { start, exit, endCover, active, canGrab, findTarget, place, miss, hint, elapsed };
+    return { start, exit, editCopy, endCover, active, canGrab, findTarget, place, miss, hint, elapsed };
 })();

@@ -25,15 +25,11 @@ const FreeBuild = (() => {
         });
     }
 
-    // Opens the sandbox with the saved build on the plate. When `start` is given (the pieces of
-    // a set the player has just finished), those are put on the plate instead. They take the
-    // place of the saved build only when the player changes something: until then the old
-    // build stays in Store, so just looking at a finished model costs nothing.
-    function enter(start) {
+    function enter() {
         active = true;
         UI.setMode('free');
         Stage.clear();
-        (start || Store.data.sandbox).forEach(p => Stage.addPiece(p));
+        Store.activeBuild().pieces.forEach(p => Stage.addPiece(p));
         Tray.fillFree(color, rot);
         UI.layoutView();
         Stage.home();
@@ -46,9 +42,12 @@ const FreeBuild = (() => {
         Tray.clear();           // the shapes must not lie around while a set shows its cover
     }
 
+    function snapshot() {
+        return Stage.pieces().map(p => ({ shape: p.shape, rot: p.rot, x: p.x, y: p.y, z: p.z, c: p.c }));
+    }
+
     function save() {
-        Store.data.sandbox = Stage.pieces().map(p => ({ shape: p.shape, rot: p.rot, x: p.x, y: p.y, z: p.z, c: p.c }));
-        Store.save();
+        Store.savePieces(snapshot());
     }
 
     function place(p) {
@@ -81,13 +80,13 @@ const FreeBuild = (() => {
 
     function reset() {
         if (!active || !Stage.pieces().length) return;
-        if (!confirm('Clear the current build?')) return;
+        if (!confirm('Очистить сборку «' + Store.activeBuild().name + '»?')) return;
         Stage.clear();
         save();
     }
 
     return {
-        init, enter, leave, place, canGrab, setTool, setColor, rotate, reset,
+        init, enter, leave, snapshot, place, canGrab, setTool, setColor, rotate, reset,
         rot: () => rot,
         color: () => color
     };

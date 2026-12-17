@@ -24,7 +24,8 @@ const UI = (() => {
         byId('cover-cancel').addEventListener('click', () => Puzzle.exit());
         byId('res-replay').addEventListener('click', () => { if (lastResult) Puzzle.start(lastResult.tier, lastResult.id); });
         byId('res-library').addEventListener('click', () => toggleLibrary(true));
-        byId('res-free').addEventListener('click', () => Puzzle.exit(true));      // keeps the finished model
+        byId('res-free').addEventListener('click', () => Puzzle.exit());
+        byId('res-copy').addEventListener('click', () => Puzzle.editCopy());
         TIERS.forEach(t => byId('tab-' + t).addEventListener('click', () => { tab = t; renderLibrary(); }));
         document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleLibrary(false); });
         // Browsers only allow sound after a user gesture.
