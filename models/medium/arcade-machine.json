@@ -1,0 +1,89 @@
+{
+  "id": "arcade-machine",
+  "name": {
+    "en": "Arcade Machine",
+    "ru": "Аркадный автомат"
+  },
+  "icon": "🕹️",
+  "order": 110,
+  "tier": "medium",
+  "colors": {
+    "a": "#06b6d4",
+    "b": "#06b6d4",
+    "c": "#1e40af",
+    "d": "#1e40af",
+    "e": "#111827",
+    "f": "#111827",
+    "g": "#4b5563",
+    "h": "#4b5563",
+    "i": "#dc2626",
+    "j": "#fbbf24",
+    "k": "#ec4899",
+    "l": "#ec4899",
+    "m": "#ec4899",
+    "n": "#ffffff",
+    "o": "#06b6d4"
+  },
+  "layers": [
+    [
+      "cccdddccc",
+      "cccdddccc",
+      "dddcccddd",
+      "dddcccddd"
+    ],
+    [
+      "aabbaabba",
+      "aabbaabba",
+      "aabbaabba",
+      "aabbaabba"
+    ],
+    [
+      "eeefffeee",
+      "eeefffeee",
+      "gggghhhhg",
+      "gggghhhhg"
+    ],
+    [
+      "a.......a",
+      "b.......b",
+      "affffeeea",
+      ".e...j.k."
+    ],
+    [
+      "aekekekea",
+      "bekekekeb",
+      "a.......a",
+      ".i......."
+    ],
+    [
+      "afllllmfa",
+      "bfllllmfb",
+      "a.......a",
+      "........."
+    ],
+    [
+      "beknknkeb",
+      "aeknknkea",
+      "b.......b",
+      "........."
+    ],
+    [
+      "bfllllmfb",
+      "afllllmfa",
+      "b.......b",
+      "........."
+    ],
+    [
+      "beekkkeeb",
+      "aeekkkeea",
+      "b.......b",
+      "........."
+    ],
+    [
+      "ooooboooo",
+      "ooooboooo",
+      "aaaabaaaa",
+      "aaaabaaaa"
+    ]
+  ]
+}

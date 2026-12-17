@@ -84,5 +84,8 @@ const LANG_RU = {
     "fire-truck": "Пожарная машина",
     "tower-crane": "Башенный кран",
     "tyrannosaurus": "Тиранозавр",
-    "space-station": "Космическая станция"
+    "space-station": "Космическая станция",
+    "red-panda": "Красная панда",
+    "arcade-machine": "Аркадный автомат",
+    "watermill": "Водяная мельница"
 };
