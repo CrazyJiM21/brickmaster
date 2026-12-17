@@ -1,0 +1,36 @@
+{
+  "id": "e2-duck",
+  "tier": "easy",
+  "order": 10,
+  "name": {
+    "en": "Duck",
+    "ru": "Утка"
+  },
+  "icon": "🦆",
+  "colors": {
+    "o": "#f97316",
+    "y": "#fbbf24"
+  },
+  "layers": [
+    [
+      ".ooo.",
+      ".ooo."
+    ],
+    [
+      "yyyy.",
+      "yyyy."
+    ],
+    [
+      ".yyy.",
+      ".yyy."
+    ],
+    [
+      "..yoo",
+      "..yoo"
+    ],
+    [
+      "..yy.",
+      "..yy."
+    ]
+  ]
+}

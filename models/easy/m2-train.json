@@ -1,0 +1,47 @@
+{
+  "id": "m2-train",
+  "tier": "easy",
+  "order": 60,
+  "name": {
+    "en": "Steam Train",
+    "ru": "Паровоз"
+  },
+  "icon": "🚂",
+  "colors": {
+    "k": "#111827",
+    "r": "#dc2626",
+    "R": "#dc2626",
+    "b": "#2563eb",
+    "B": "#2563eb",
+    "c": "#06b6d4",
+    "n": "#1f2937",
+    "y": "#fbbf24",
+    "s": "#4b5563"
+  },
+  "layers": [
+    [
+      "kk.kk.kk",
+      "kk.kk.kk"
+    ],
+    [
+      "rrrrRRRR",
+      "rrrrRRRR"
+    ],
+    [
+      "bbbnnnny",
+      "bbbnnnny"
+    ],
+    [
+      "bcBnnnn.",
+      "bcBnnnn."
+    ],
+    [
+      "rrrry.s.",
+      "rrrry.s."
+    ],
+    [
+      "......s.",
+      "......s."
+    ]
+  ]
+}

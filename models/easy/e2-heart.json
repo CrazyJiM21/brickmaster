@@ -1,0 +1,34 @@
+{
+  "id": "e2-heart",
+  "tier": "easy",
+  "order": 40,
+  "name": {
+    "en": "Heart",
+    "ru": "Сердце"
+  },
+  "icon": "💖",
+  "colors": {
+    "r": "#dc2626",
+    "R": "#dc2626"
+  },
+  "layers": [
+    [
+      "...r..."
+    ],
+    [
+      "..RRR.."
+    ],
+    [
+      ".rrRRR."
+    ],
+    [
+      "RRRRrrr"
+    ],
+    [
+      "rrrRRRR"
+    ],
+    [
+      ".RR.rr."
+    ]
+  ]
+}

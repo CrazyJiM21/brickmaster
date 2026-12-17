@@ -1,0 +1,78 @@
+{
+  "id": "m2-house",
+  "tier": "easy",
+  "order": 80,
+  "name": {
+    "en": "House",
+    "ru": "Дом"
+  },
+  "icon": "🏡",
+  "colors": {
+    "L": "#9ca3af",
+    "b": "#9ca3af",
+    "S": "#9ca3af",
+    "g": "#9ca3af",
+    "d": "#78350f",
+    "h": "#ffffff",
+    "i": "#ffffff",
+    "j": "#ffffff",
+    "k": "#ffffff",
+    "m": "#ffffff",
+    "n": "#ffffff",
+    "c": "#06b6d4",
+    "C": "#06b6d4",
+    "l": "#ffffff",
+    "t": "#ffffff",
+    "v": "#ffffff",
+    "f": "#ffffff",
+    "r": "#dc2626",
+    "R": "#dc2626",
+    "q": "#dc2626",
+    "Q": "#dc2626",
+    "x": "#4b5563"
+  },
+  "layers": [
+    [
+      "LbbbbS",
+      "L....S",
+      "L....S",
+      "LdgggS"
+    ],
+    [
+      "hhhiii",
+      "j....c",
+      "j....c",
+      "kdmCCn"
+    ],
+    [
+      "lttttv",
+      "l....v",
+      "l....v",
+      "lffffv"
+    ],
+    [
+      "rrRRrr",
+      "rrRRrr",
+      "rrRRrr",
+      "rrRRrr"
+    ],
+    [
+      "......",
+      "qqqQQQ",
+      "qqqQQQ",
+      "......"
+    ],
+    [
+      "......",
+      "....x.",
+      "......",
+      "......"
+    ],
+    [
+      "......",
+      "....x.",
+      "......",
+      "......"
+    ]
+  ]
+}

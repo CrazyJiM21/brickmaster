@@ -1,0 +1,78 @@
+{
+  "id": "steamship",
+  "tier": "medium",
+  "order": 80,
+  "name": {
+    "en": "Steamship",
+    "ru": "Пароход"
+  },
+  "icon": "🚢",
+  "colors": {
+    "rRe": "#dc2626",
+    "nNaf": "#1e40af",
+    "tTbd": "#b45309",
+    "wW": "#ffffff",
+    "c": "#06b6d4",
+    "k": "#111827",
+    "o": "#f97316",
+    "s": "#9ca3af"
+  },
+  "layers": [
+    [
+      "...............",
+      ".RRreeeerreeee.",
+      ".RRreeeerreeee.",
+      ".RRrRRRRrrRRRR.",
+      ".RRrRRRRrrRRRR.",
+      "..............."
+    ],
+    [
+      "aaaannffffaan..",
+      "aaaannffffaana.",
+      "NNNNnnNNNNaanNN",
+      "NNNNnnNNNNaanNN",
+      "nnnnaaaannnnNn.",
+      "nnnnaaaannnnN.."
+    ],
+    [
+      "Tddddbbbbdddd..",
+      "Tddddbbbbddddt.",
+      "TttTTTTttTTTTtT",
+      "TttTTTTttTTTTtT",
+      "bttbbbbttbbbbt.",
+      "bttbbbbttbbbb.."
+    ],
+    [
+      "...............",
+      "...wcwcwcww....",
+      ".s.wWwWwWww.s..",
+      ".s.wWwWwWww....",
+      "...wcwcwcww....",
+      "..............."
+    ],
+    [
+      "...............",
+      ".......WcWW....",
+      "....oo.Wwwc.s..",
+      "....oo.Wwwc....",
+      ".......WcWW....",
+      "..............."
+    ],
+    [
+      "...............",
+      ".......wwWW....",
+      "....oo.wwWW.s..",
+      "....oo.wwWW....",
+      ".......wwWW....",
+      "..............."
+    ],
+    [
+      "...............",
+      "...............",
+      "....kk.........",
+      "....kk.........",
+      "...............",
+      "..............."
+    ]
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "id": "h2-castle",
+  "tier": "medium",
+  "order": 20,
+  "name": {
+    "en": "Castle Gate",
+    "ru": "Ворота замка"
+  },
+  "icon": "🏰",
+  "colors": {
+    "a": "#6b7280",
+    "b": "#9ca3af",
+    "c": "#9ca3af",
+    "d": "#9ca3af",
+    "e": "#9ca3af",
+    "l": "#4b5563",
+    "f": "#9ca3af",
+    "g": "#9ca3af",
+    "y": "#fbbf24",
+    "t": "#6b7280",
+    "h": "#6b7280",
+    "H": "#6b7280",
+    "u": "#9ca3af",
+    "m": "#9ca3af",
+    "r": "#dc2626",
+    "p": "#1f2937",
+    "w": "#fbbf24"
+  },
+  "layers": [
+    [
+      "aaaa..aaaa",
+      "aaaa..aaaa"
+    ],
+    [
+      "bbbc..cbbb",
+      "bbbc..cbbb"
+    ],
+    [
+      "ddelllledd",
+      "ddelllledd"
+    ],
+    [
+      "ffffggffff",
+      "ffffyyffff"
+    ],
+    [
+      "tthhhHHHtt",
+      "tthhhHHHtt"
+    ],
+    [
+      "uu......uu",
+      "uumm..mmuu"
+    ],
+    [
+      "tt......tt",
+      "tt......tt"
+    ],
+    [
+      "rr......rr",
+      "rr......rr"
+    ],
+    [
+      "p........p",
+      ".........."
+    ],
+    [
+      "p........p",
+      ".........."
+    ],
+    [
+      "w........w",
+      ".........."
+    ]
+  ]
+}

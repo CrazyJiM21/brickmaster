@@ -1,0 +1,57 @@
+{
+  "id": "m2-car",
+  "tier": "easy",
+  "order": 70,
+  "name": {
+    "en": "Car",
+    "ru": "Машина"
+  },
+  "icon": "🚗",
+  "colors": {
+    "k": "#111827",
+    "r": "#dc2626",
+    "R": "#dc2626",
+    "a": "#dc2626",
+    "e": "#dc2626",
+    "E": "#dc2626",
+    "m": "#dc2626",
+    "y": "#fbbf24",
+    "g": "#9ca3af",
+    "c": "#06b6d4",
+    "C": "#06b6d4",
+    "w": "#06b6d4",
+    "d": "#1f2937"
+  },
+  "layers": [
+    [
+      ".k..k.",
+      ".k..k.",
+      ".k..k.",
+      ".k..k."
+    ],
+    [
+      "rrrRRR",
+      "rrrRRR",
+      "RRRrrr",
+      "RRRrrr"
+    ],
+    [
+      "aeeeey",
+      "ammmmg",
+      "ammmmg",
+      "aEEEEy"
+    ],
+    [
+      ".ccw..",
+      ".ddw..",
+      ".ddw..",
+      ".CCw.."
+    ],
+    [
+      ".rrr..",
+      ".rrr..",
+      ".RRR..",
+      ".RRR.."
+    ]
+  ]
+}

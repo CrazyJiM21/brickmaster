@@ -1,0 +1,56 @@
+{
+  "id": "school-bus",
+  "tier": "medium",
+  "order": 70,
+  "name": {
+    "en": "School Bus",
+    "ru": "Школьный автобус"
+  },
+  "icon": "🚌",
+  "colors": {
+    "k": "#111827",
+    "yYa": "#fbbf24",
+    "c": "#06b6d4",
+    "w": "#ffffff",
+    "r": "#dc2626",
+    "dD": "#1f2937"
+  },
+  "layers": [
+    [
+      ".kk.....kk..",
+      ".kk.....kk..",
+      ".kk.....kk..",
+      ".kk.....kk.."
+    ],
+    [
+      "ryyyyYYYYyyw",
+      "ayyyyYYYYyyY",
+      "aYYYYaaaayyY",
+      "rYYYYaaaayyw"
+    ],
+    [
+      "dDDDddddDDDd",
+      "d..........d",
+      "d..........d",
+      "DDDddddDDDDd"
+    ],
+    [
+      "yccyccyccyyy",
+      "y..........c",
+      "y..........c",
+      "yccyccyccydy"
+    ],
+    [
+      "yccyccyccyyy",
+      "c..........c",
+      "c..........c",
+      "yccyccyccydy"
+    ],
+    [
+      "yyyyYYYYyyyy",
+      "yyyyYYYYyyyy",
+      "YYYYyyyyYYYY",
+      "YYYYyyyyYYYY"
+    ]
+  ]
+}

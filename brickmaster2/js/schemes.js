@@ -1,1223 +1,1816 @@
-/*
- * The sets. Every model holds together the way real Lego does.
- *
- * The rule: every piece is pressed onto studs. It sits on the piece below it (or on the plate)
- * or hangs from the piece above it, and the whole model is one clump you could lift off the
- * plate. Pieces that only touch each other's side walls are not joined. Pieces.fromLayers()
- * checks this for every set and warns in the console when a set would fall apart.
- *
- * Each set is drawn brick by brick, layer by layer, bottom layer first, as seen from above:
- *   - one character is one stud cell, '.' is an empty cell
- *   - the rows of a layer go from the back of the model to its front; the camera looks at the
- *     last row and at the right-hand end
- *   - equal characters side by side are ONE brick, so two bricks of one colour lying next to
- *     each other need different characters
- *   - a 1x1 brick drawn right above a 1x1 brick of the same character joins it into a pillar
- *   - `colors` gives the colour of every character; a key may list several characters that
- *     share a colour, like { rRq: RED }
- *
- * Tiers by size: easy up to about 25 pieces, medium about 25-65, hard about 100.
- * An id is the key of the player's saved stars, so it never changes, even when a set moves to
- * another tier (the e2-, m2-, h2- prefixes are left from an earlier layout).
- */
-const SCHEMES = (() => {
-    const RED = '#dc2626', ORANGE = '#f97316', YELLOW = '#fbbf24', BROWN = '#78350f', TAN = '#b45309';
-    const LIME = '#22c55e', GREEN = '#16a34a', FOREST = '#15803d';
-    const BLUE = '#2563eb', NAVY = '#1e40af', CYAN = '#06b6d4', WHITE = '#ffffff';
-    const SILVER = '#9ca3af', GREY = '#6b7280', SLATE = '#4b5563', DARK = '#1f2937', BLACK = '#111827';
-
-    return {
-        easy: [
-            // Feet, body, a short back, then the head locked on by the top brick.
-            { id: 'e2-duck', icon: '🦆', colors: { o: ORANGE, y: YELLOW }, layers: [
-                ['.ooo.',
-                 '.ooo.'],
-                ['yyyy.',
-                 'yyyy.'],
-                ['.yyy.',
-                 '.yyy.'],
-                ['..yoo',
-                 '..yoo'],
-                ['..yy.',
-                 '..yy.']
-            ]},
-            // Two deck bricks overhang the hull; the mast and the sail stand on the deck.
-            { id: 'e2-sailboat', icon: '⛵',
-              colors: { r: RED, d: TAN, D: TAN, m: BROWN, s: WHITE, f: YELLOW }, layers: [
-                ['.rrrr.',
-                 '.rrrr.'],
-                ['dddDDD',
-                 'dddDDD'],
-                ['..msss',
-                 '......'],
-                ['..mss.',
-                 '......'],
-                ['..ms..',
-                 '......'],
-                ['..f...',
-                 '......']
-            ]},
-            // The crown is two layers of 2x4 laid crosswise, so they lock each other.
-            { id: 'e2-apple-tree', icon: '🌳',
-              colors: { t: BROWN, a: GREEN, A: GREEN, l: LIME, L: LIME, g: FOREST, r: RED }, layers: [
-                ['....',
-                 '.tt.',
-                 '.tt.',
-                 '....'],
-                ['....',
-                 '.tt.',
-                 '.tt.',
-                 '....'],
-                ['....',
-                 '.tt.',
-                 '.tt.',
-                 '....'],
-                ['aaaa',
-                 'aaaa',
-                 'AAAA',
-                 'AAAA'],
-                ['llLL',
-                 'llLL',
-                 'llLL',
-                 'llLL'],
-                ['r...',
-                 '.gg.',
-                 '.gg.',
-                 '...r']
-            ]},
-            // A one-stud-thick wall; the seams of every row are shifted against the row below.
-            { id: 'e2-heart', icon: '💖', colors: { r: RED, R: RED }, layers: [
-                ['...r...'],
-                ['..RRR..'],
-                ['.rrRRR.'],
-                ['RRRRrrr'],
-                ['rrrRRRR'],
-                ['.RR.rr.']
-            ]},
-            { id: 'm2-lighthouse', icon: '🗼',
-              colors: { g: GREY, G: GREY, o: SILVER, r: RED, w: WHITE, k: DARK, K: DARK, y: YELLOW }, layers: [
-                ['gggg',
-                 'gggg',
-                 'GGGG',
-                 'GGGG'],
-                ['o...',
-                 '.rr.',
-                 '.rr.',
-                 '...o'],
-                ['....',
-                 '.ww.',
-                 '.ww.',
-                 '....'],
-                ['....',
-                 '.rr.',
-                 '.rr.',
-                 '....'],
-                ['....',
-                 '.ww.',
-                 '.ww.',
-                 '....'],
-                ['....',
-                 '.rr.',
-                 '.rr.',
-                 '....'],
-                ['kkKK',
-                 'kkKK',
-                 'kkKK',
-                 'kkKK'],
-                ['....',
-                 '.yy.',
-                 '.yy.',
-                 '....'],
-                ['....',
-                 '.rr.',
-                 '.rr.',
-                 '....']
-            ]},
-            // The frame bricks share the middle wheels; the boiler and the cab roof tie the rest.
-            { id: 'm2-train', icon: '🚂',
-              colors: { k: BLACK, r: RED, R: RED, b: BLUE, B: BLUE, c: CYAN, n: DARK, y: YELLOW, s: SLATE }, layers: [
-                ['kk.kk.kk',
-                 'kk.kk.kk'],
-                ['rrrrRRRR',
-                 'rrrrRRRR'],
-                ['bbbnnnny',
-                 'bbbnnnny'],
-                ['bcBnnnn.',
-                 'bcBnnnn.'],
-                ['rrrry.s.',
-                 'rrrry.s.'],
-                ['......s.',
-                 '......s.']
-            ]},
-            // Four chassis bricks rest on the axles and are locked by the long brick above them.
-            { id: 'm2-car', icon: '🚗',
-              colors: { k: BLACK, r: RED, R: RED, a: RED, e: RED, E: RED, m: RED,
-                        y: YELLOW, g: SILVER, c: CYAN, C: CYAN, w: CYAN, d: DARK }, layers: [
-                ['.k..k.',
-                 '.k..k.',
-                 '.k..k.',
-                 '.k..k.'],
-                ['rrrRRR',
-                 'rrrRRR',
-                 'RRRrrr',
-                 'RRRrrr'],
-                ['aeeeey',
-                 'ammmmg',
-                 'ammmmg',
-                 'aEEEEy'],
-                ['.ccw..',
-                 '.ddw..',
-                 '.ddw..',
-                 '.CCw..'],
-                ['.rrr..',
-                 '.rrr..',
-                 '.RRR..',
-                 '.RRR..']
-            ]},
-            // Hollow walls: the corners belong to the side walls in one layer and to the
-            // front and back walls in the next, like in real brickwork.
-            { id: 'm2-house', icon: '🏡',
-              colors: { L: SILVER, b: SILVER, S: SILVER, g: SILVER, d: BROWN,
-                        h: WHITE, i: WHITE, j: WHITE, k: WHITE, m: WHITE, n: WHITE, c: CYAN, C: CYAN,
-                        l: WHITE, t: WHITE, v: WHITE, f: WHITE,
-                        r: RED, R: RED, q: RED, Q: RED, x: SLATE }, layers: [
-                ['LbbbbS',
-                 'L....S',
-                 'L....S',
-                 'LdgggS'],
-                ['hhhiii',
-                 'j....c',
-                 'j....c',
-                 'kdmCCn'],
-                ['lttttv',
-                 'l....v',
-                 'l....v',
-                 'lffffv'],
-                ['rrRRrr',
-                 'rrRRrr',
-                 'rrRRrr',
-                 'rrRRrr'],
-                ['......',
-                 'qqqQQQ',
-                 'qqqQQQ',
-                 '......'],
-                ['......',
-                 '....x.',
-                 '......',
-                 '......'],
-                ['......',
-                 '....x.',
-                 '......',
-                 '......']
-            ]}
+// Generated by tools/build-models.js. Edit models/ instead.
+const SCHEMES = {
+  "easy": [
+    {
+      "id": "e2-duck",
+      "icon": "🦆",
+      "colors": {
+        "o": "#f97316",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          ".ooo.",
+          ".ooo."
         ],
-
-        medium: [
-            // The arms hang from the shoulder bricks, and the hands hang from the arms.
-            { id: 'h2-robot', icon: '🤖',
-              colors: { f: SLATE, F: SLATE, l: SILVER, L: SILVER, n: RED, p: NAVY, a: SILVER,
-                        b: BLUE, c: BLUE, C: BLUE, y: YELLOW, t: BLUE, s: NAVY, S: NAVY, k: SLATE,
-                        h: SILVER, e: SILVER, g: SILVER, G: SILVER, v: CYAN, x: SLATE, o: RED }, layers: [
-                ['.ffFF.',
-                 '.ffFF.',
-                 '.ffFF.'],
-                ['.llLL.',
-                 '.llLL.',
-                 '......'],
-                ['.llLL.',
-                 'nllLLn',
-                 '......'],
-                ['.pppp.',
-                 'appppa',
-                 '......'],
-                ['.bbbb.',
-                 'acyyCa',
-                 '......'],
-                ['.tttt.',
-                 'atttta',
-                 '......'],
-                ['sssSSS',
-                 'sssSSS',
-                 '......'],
-                ['..kk..',
-                 '..kk..',
-                 '......'],
-                ['.hhhh.',
-                 '.hhhh.',
-                 '......'],
-                ['.eeee.',
-                 '.gvvG.',
-                 '......'],
-                ['.hhhh.',
-                 '.hhhh.',
-                 '......'],
-                ['....x.',
-                 '......',
-                 '......'],
-                ['....x.',
-                 '......',
-                 '......'],
-                ['....o.',
-                 '......',
-                 '......']
-            ]},
-            // The lintel spans the gate; the layer above it locks the towers to the wall.
-            { id: 'h2-castle', icon: '🏰',
-              colors: { a: GREY, b: SILVER, c: SILVER, d: SILVER, e: SILVER, l: SLATE,
-                        f: SILVER, g: SILVER, y: YELLOW, t: GREY, h: GREY, H: GREY,
-                        u: SILVER, m: SILVER, r: RED, p: DARK, w: YELLOW }, layers: [
-                ['aaaa..aaaa',
-                 'aaaa..aaaa'],
-                ['bbbc..cbbb',
-                 'bbbc..cbbb'],
-                ['ddelllledd',
-                 'ddelllledd'],
-                ['ffffggffff',
-                 'ffffyyffff'],
-                ['tthhhHHHtt',
-                 'tthhhHHHtt'],
-                ['uu......uu',
-                 'uumm..mmuu'],
-                ['tt......tt',
-                 'tt......tt'],
-                ['rr......rr',
-                 'rr......rr'],
-                ['p........p',
-                 '..........'],
-                ['p........p',
-                 '..........'],
-                ['w........w',
-                 '..........']
-            ]},
-            // The fins are long bricks that reach into the body like a pinwheel; the body
-            // layers above them turn by a quarter every time.
-            { id: 'h2-rocket', icon: '🚀',
-              colors: { n: RED, e: RED, s: RED, w: RED, a: DARK, b: DARK, c: DARK, d: DARK,
-                        p: WHITE, q: WHITE, u: WHITE, v: WHITE, f: WHITE, g: WHITE, i: CYAN,
-                        P: RED, Q: RED }, layers: [
-                ['...n....',
-                 '...n....',
-                 '..anbb..',
-                 '..aneeee',
-                 'wwwwsc..',
-                 '..ddsc..',
-                 '....s...',
-                 '....s...'],
-                ['........',
-                 '...n....',
-                 '..anbb..',
-                 '..aneee.',
-                 '.wwwsc..',
-                 '..ddsc..',
-                 '....s...',
-                 '........'],
-                ['........',
-                 '........',
-                 '..pppp..',
-                 '..pppp..',
-                 '..qqqq..',
-                 '..qqqq..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..pppp..',
-                 '..pppp..',
-                 '..qqqq..',
-                 '..fiig..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '..uuvv..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..PPPP..',
-                 '..PPPP..',
-                 '..QQQQ..',
-                 '..QQQQ..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '...ff...',
-                 '..pppp..',
-                 '..pppp..',
-                 '...gg...',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '........',
-                 '...PP...',
-                 '...PP...',
-                 '........',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '........',
-                 '...PP...',
-                 '...PP...',
-                 '........',
-                 '........',
-                 '........']
-            ]},
-            // The tail boom is two layers of bricks laid like a brick wall, anchored in the cabin.
-            // The rotor blades form a pinwheel on the hub.
-            { id: 'helicopter', icon: '🚁',
-              colors: { sS: SLATE, rRa: RED, cCb: CYAN, d: DARK, w: WHITE, y: YELLOW }, layers: [
-                ['.............',
-                 '.............',
-                 '.....SSSSsss.',
-                 '.............',
-                 '.............',
-                 '.....SSSSsss.',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '......s...s..',
-                 '.............',
-                 '.............',
-                 '......s...s..',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '......RRRrry.',
-                 '......RRRrrR.',
-                 '......aaarrR.',
-                 '......aaarry.',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '......aaaaCC.',
-                 'RRRrrrrRRRcc.',
-                 'RRRrrrraaaCC.',
-                 '......RRRRCC.',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '......aaacCC.',
-                 'RRRRrrrrRcCC.',
-                 'RRRRrrrrRcbb.',
-                 '......aaRcbb.',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '......aaaaR..',
-                 'rr....rrrrR..',
-                 'RR....rrrrR..',
-                 '......RRRRr..',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '.............',
-                 'w.......ss...',
-                 'w.......ss...',
-                 '.............',
-                 '.............',
-                 '.............'],
-                ['.............',
-                 '.............',
-                 '.............',
-                 '.....dddd....',
-                 '.........dddd',
-                 '.............',
-                 '.............',
-                 '.............'],
-                ['........d....',
-                 '........d....',
-                 '........d....',
-                 '........d....',
-                 '.........d...',
-                 '.........d...',
-                 '.........d...',
-                 '.........d...']
-            ]},
-            // Both axles run through the wheels. The cab roof rests on four posts.
-            { id: 'tractor', icon: '🚜',
-              colors: { kK: BLACK, gGa: GREEN, yYb: YELLOW, r: RED, d: DARK, s: SILVER }, layers: [
-                ['.kk....kk.',
-                 '.......kk.',
-                 '.......kk.',
-                 '.......kk.',
-                 '.......KK.',
-                 '.kk....KK.'],
-                ['KkkK...kk.',
-                 '.kk.aaaaGG',
-                 '.kk.aaaaGG',
-                 '.kk.ggggGG',
-                 '.KK.ggggGG',
-                 'kKKk...kk.'],
-                ['kkkk......',
-                 '.ggggGGGGg',
-                 '.aaaaGGGGs',
-                 '.Gggggaaas',
-                 '.GggggGGGG',
-                 'kkkk......'],
-                ['.kk.......',
-                 '.d..daggay',
-                 '..rr.aggGG',
-                 '..rr.aggaa',
-                 '.d..dGGGGy',
-                 '.kk.......'],
-                ['..........',
-                 '.d..d.....',
-                 '.......d..',
-                 '..........',
-                 '.d..d.....',
-                 '..........'],
-                ['..........',
-                 '.d..d.....',
-                 '.......d..',
-                 '..........',
-                 '.d..d.....',
-                 '..........'],
-                ['..........',
-                 'bbbYYY....',
-                 'bbbYYY.d..',
-                 'yyyybb....',
-                 'yyyybb....',
-                 '..........']
-            ]},
-            // The cap is wider than the stem: every ring of it hangs on the ring above.
-            { id: 'mushroom', icon: '🍄',
-              colors: { wW: WHITE, rRa: RED }, layers: [
-                ['........',
-                 '........',
-                 '..WWWW..',
-                 '..WWWW..',
-                 '..wwww..',
-                 '..wwww..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..wwWW..',
-                 '..wwWW..',
-                 '..wwWW..',
-                 '..wwWW..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..wwww..',
-                 '..wwww..',
-                 '..WWWW..',
-                 '..WWWW..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..WWww..',
-                 '..WWww..',
-                 '..WWww..',
-                 '..WWww..',
-                 '........',
-                 '........'],
-                ['........',
-                 '........',
-                 '..WWWW..',
-                 '..WWWW..',
-                 '..wwww..',
-                 '..wwww..',
-                 '........',
-                 '........'],
-                ['..RRRR..',
-                 '.rrrraa.',
-                 'arrrraaR',
-                 'aRaRRaaR',
-                 'aRaRRaaR',
-                 'aRrRRrrR',
-                 '.RrRRrr.',
-                 '..raaa..'],
-                ['..RwwR..',
-                 '.aRwwRa.',
-                 'rrRrrRrr',
-                 'wwRrrRww',
-                 'wwarraww',
-                 'RrarrarR',
-                 '.rawwar.',
-                 '..awwa..'],
-                ['........',
-                 '..aaaaw.',
-                 '.Raaaaw.',
-                 '.Rrrrra.',
-                 '.Rrrrra.',
-                 '.wwRRRa.',
-                 '.wwRRR..',
-                 '........'],
-                ['........',
-                 '........',
-                 '...rr...',
-                 '..rwwr..',
-                 '..rwwr..',
-                 '...rr...',
-                 '........',
-                 '........']
-            ]},
-            // The floor bricks reach from axle to axle; the window posts carry the roof.
-            { id: 'school-bus', icon: '🚌',
-              colors: { k: BLACK, yYa: YELLOW, c: CYAN, w: WHITE, r: RED, dD: DARK }, layers: [
-                ['.kk.....kk..',
-                 '.kk.....kk..',
-                 '.kk.....kk..',
-                 '.kk.....kk..'],
-                ['ryyyyYYYYyyw',
-                 'ayyyyYYYYyyY',
-                 'aYYYYaaaayyY',
-                 'rYYYYaaaayyw'],
-                ['dDDDddddDDDd',
-                 'd..........d',
-                 'd..........d',
-                 'DDDddddDDDDd'],
-                ['yccyccyccyyy',
-                 'y..........c',
-                 'y..........c',
-                 'yccyccyccydy'],
-                ['yccyccyccyyy',
-                 'c..........c',
-                 'c..........c',
-                 'yccyccyccydy'],
-                ['yyyyYYYYyyyy',
-                 'yyyyYYYYyyyy',
-                 'YYYYyyyyYYYY',
-                 'YYYYyyyyYYYY']
-            ]},
-            // The hull is three layers of long bricks with shifted seams; the cabins stand on the deck.
-            { id: 'steamship', icon: '🚢',
-              colors: { rRe: RED, nNaf: NAVY, tTbd: TAN, wW: WHITE, c: CYAN, k: BLACK, o: ORANGE, s: SILVER }, layers: [
-                ['...............',
-                 '.RRreeeerreeee.',
-                 '.RRreeeerreeee.',
-                 '.RRrRRRRrrRRRR.',
-                 '.RRrRRRRrrRRRR.',
-                 '...............'],
-                ['aaaannffffaan..',
-                 'aaaannffffaana.',
-                 'NNNNnnNNNNaanNN',
-                 'NNNNnnNNNNaanNN',
-                 'nnnnaaaannnnNn.',
-                 'nnnnaaaannnnN..'],
-                ['Tddddbbbbdddd..',
-                 'Tddddbbbbddddt.',
-                 'TttTTTTttTTTTtT',
-                 'TttTTTTttTTTTtT',
-                 'bttbbbbttbbbbt.',
-                 'bttbbbbttbbbb..'],
-                ['...............',
-                 '...wcwcwcww....',
-                 '.s.wWwWwWww.s..',
-                 '.s.wWwWwWww....',
-                 '...wcwcwcww....',
-                 '...............'],
-                ['...............',
-                 '.......WcWW....',
-                 '....oo.Wwwc.s..',
-                 '....oo.Wwwc....',
-                 '.......WcWW....',
-                 '...............'],
-                ['...............',
-                 '.......wwWW....',
-                 '....oo.wwWW.s..',
-                 '....oo.wwWW....',
-                 '.......wwWW....',
-                 '...............'],
-                ['...............',
-                 '...............',
-                 '....kk.........',
-                 '....kk.........',
-                 '...............',
-                 '...............']
-            ]}
+        [
+          "yyyy.",
+          "yyyy."
         ],
-
-        hard: [
-            // The wings are two layers of bricks: the lower ones are anchored under the cabin,
-            // the upper ones carry the wing tips. The engines hang under the wings.
-            { id: 'airliner', icon: '✈️',
-              colors: { wWad: WHITE, nNef: BLUE, c: CYAN, kK: DARK, g: SILVER, b: BLACK, r: RED }, layers: [
-                ['....................',
-                 '....................',
-                 '......ggg...........',
-                 '....................',
-                 '....................',
-                 '.......ggg..........',
-                 '....................',
-                 '....................',
-                 '........bb..........',
-                 '...............b....',
-                 '........bb..........',
-                 '....................',
-                 '....................',
-                 '.......ggg..........',
-                 '....................',
-                 '....................',
-                 '......ggg...........',
-                 '....................',
-                 '....................'],
-                ['....wWW.............',
-                 '....wWW.............',
-                 '.....WWww...........',
-                 '.....WWww...........',
-                 '......awwda.........',
-                 '......adWWa.........',
-                 '.......dWWaWW.......',
-                 '.......dWWaWW.......',
-                 '.WWwwwwdWWwWWwwWWWW.',
-                 '.WWwwwwaaawWWwwWWWW.',
-                 '.wwWWWWwWWwaawwaaaa.',
-                 '.......wWWdaa.......',
-                 '.......wWWdaa.......',
-                 '......WwWWd.........',
-                 '......Wawwd.........',
-                 '.....wWaW...........',
-                 '.....wWaW...........',
-                 '....Wwa.............',
-                 '....Wwa.............'],
-                ['....WWW.............',
-                 '....WWW.............',
-                 '.....wwww...........',
-                 '.....wwww...........',
-                 '......WWaaa.........',
-                 '......WWaaa.........',
-                 '.......wwwwWW.......',
-                 '.......wwwwWW.......',
-                 '.eeeeNNNNffffnnnnee.',
-                 'NNNNnnnneeeNNNeeNNNN',
-                 '.eeennnneeeNNNeennn.',
-                 '.......WWWWww.......',
-                 '.......WWWWww.......',
-                 '......wwwwa.........',
-                 '......wwwwa.........',
-                 '.....WWWW...........',
-                 '.....WWWW...........',
-                 '....www.............',
-                 '....WWW.............'],
-                ['....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '.wccwccwccwccwccwwk.',
-                 'WwWWwWWwWWwWWwWWwwkK',
-                 '.wccwccwccwccwccwwk.',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................'],
-                ['....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '.ww.................',
-                 '.ww.................',
-                 '.ww.................',
-                 '.wwWWWWwwwwWWWWaaw..',
-                 'WWWwwwwWWWWwwwwaaw..',
-                 '.aawwwwWWWWwwwwaaw..',
-                 '.aa.................',
-                 '.aa.................',
-                 '.aa.................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................'],
-                ['....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 'nnnn................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................'],
-                ['....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 'nnn.................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................'],
-                ['....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 'rr..................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................',
-                 '....................']
-            ]},
-            // Fourteen columns carry a ring of beams; the roof bricks lie across it from side to side.
-            { id: 'greek-temple', icon: '🏛️',
-              colors: { sSab: SILVER, wW: WHITE, tTe: TAN, k: DARK, rRcd: RED, y: YELLOW }, layers: [
-                ['ssaaaSSSSss',
-                 'ssaaaSSSSss',
-                 'ss.......ss',
-                 'SS.......ss',
-                 'SS.......SS',
-                 'SS.......SS',
-                 'SS.......SS',
-                 'sssSSSSssss',
-                 'sssSSSSssss'],
-                ['...........',
-                 '.Saaaabbbb.',
-                 '.Sssssbbbb.',
-                 '.SssssSSSS.',
-                 '.SaabbSSSS.',
-                 '.saabbssaa.',
-                 '.saabbssaa.',
-                 '.saabbssaa.',
-                 '...........'],
-                ['...........',
-                 '.w.w.w.w.w.',
-                 '...........',
-                 '.w.TTttT.w.',
-                 '...TTttk...',
-                 '.w.TTttT.w.',
-                 '...........',
-                 '.w.w.w.w.w.',
-                 '...........'],
-                ['...........',
-                 '.w.w.w.w.w.',
-                 '...........',
-                 '.w.ttttT.w.',
-                 '...ttttk...',
-                 '.w.eeeeT.w.',
-                 '...........',
-                 '.w.w.w.w.w.',
-                 '...........'],
-                ['...........',
-                 '.w.w.w.w.w.',
-                 '...........',
-                 '.w.TTttT.w.',
-                 '...TTttk...',
-                 '.w.TTttT.w.',
-                 '...........',
-                 '.w.w.w.w.w.',
-                 '...........'],
-                ['...........',
-                 '.w.w.w.w.w.',
-                 '...........',
-                 '.w.TTTtt.w.',
-                 '...TTTtt...',
-                 '.w.eeett.w.',
-                 '...........',
-                 '.w.w.w.w.w.',
-                 '...........'],
-                ['...........',
-                 '.w.w.w.w.w.',
-                 '...........',
-                 '.w.Teeee.w.',
-                 '...Ttttt...',
-                 '.w.Ttttt.w.',
-                 '...........',
-                 '.w.w.w.w.w.',
-                 '...........'],
-                ['...........',
-                 '.wwwwWWWWw.',
-                 '.W.......w.',
-                 '.W.......w.',
-                 '.W.......W.',
-                 '.w.......W.',
-                 '.w.......W.',
-                 '.WWWWwwwwW.',
-                 '...........'],
-                ['...........',
-                 '.cRRrrRRRR.',
-                 '.cRRrrRRRR.',
-                 '.cRRrrcccc.',
-                 '.cRRrrRRRR.',
-                 '.rrccdRRRR.',
-                 '.rrccdrrrr.',
-                 '.rrccdrrrr.',
-                 '...........'],
-                ['...........',
-                 '...........',
-                 '.WRRRccccW.',
-                 '.wccrrRRRW.',
-                 '.wccrrRRRw.',
-                 '.wccrrcccw.',
-                 '.wccrrcccw.',
-                 '...........',
-                 '...........'],
-                ['...........',
-                 '...........',
-                 '...........',
-                 '.wRRRrrRRw.',
-                 '.wRRRrrRRw.',
-                 '.wcccrrRRw.',
-                 '...........',
-                 '...........',
-                 '...........'],
-                ['...........',
-                 '...........',
-                 '...........',
-                 '...........',
-                 '.wRRRrrrrw.',
-                 '...........',
-                 '...........',
-                 '...........',
-                 '...........'],
-                ['...........',
-                 '...........',
-                 '...........',
-                 '...........',
-                 '.........y.',
-                 '...........',
-                 '...........',
-                 '...........',
-                 '...........']
-            ]},
-            // Each sail hangs from a yard: the brick that lies across the top of its mast.
-            { id: 'pirate-ship', icon: '🏴‍☠️',
-              colors: { bBac: BROWN, yY: YELLOW, tTd: TAN, wW: WHITE, k: BLACK }, layers: [
-                ['bbbbaaaaccccaaa..',
-                 'bbbbBBbbbbBBBbbB.',
-                 'BBaaBBbbbbBBBbbBb',
-                 'BBaaBBcccaaaabbB.',
-                 'BBaaBBcccaaaabb..'],
-                ['BBBccccaaaacccc..',
-                 'abbbbBBBBbbbbBBB.',
-                 'abbbbBBBBbbbbaaaa',
-                 'BBBBccccaaaaBBBB.',
-                 'BBBBccccaaaabbb..'],
-                ['YyyyYYYYyyyYYYY..',
-                 'YddttttTTTTtttty.',
-                 'YddttttTTTTttttTy',
-                 'YddTTTTttttTTTTy.',
-                 'yyyYYYYyyyyYYYY..'],
-                ['BBaaabbbbBBBaaa..',
-                 'BBaaa.......aaab.',
-                 'BBbbb...b..BBBBbB',
-                 'BBbbb.......aaab.',
-                 'aaaaBBBBbbbbaaa..'],
-                ['bbbBB............',
-                 'B................',
-                 'B.b.....b..b.....',
-                 'B................',
-                 'Bbbbb............'],
-                ['.........w..w....',
-                 '.........w..w....',
-                 'y.b.....bw.bw....',
-                 '.........w..w....',
-                 '.........W..W....'],
-                ['...W.....W..W....',
-                 '...W.....W..w....',
-                 '..bw....bw.bw....',
-                 '...w.....w..w....',
-                 '...w.....w..w....'],
-                ['...W.....W..W....',
-                 '...w.....w..W....',
-                 '..bw....bw.bw....',
-                 '...w.....w..w....',
-                 '...w.....w..w....'],
-                ['...W.....W..W....',
-                 '...W.....W..w....',
-                 '..bW....bW.bw....',
-                 '...w.....w..w....',
-                 '...w.....w..w....'],
-                ['.........w.......',
-                 '.........W.......',
-                 '..bb....bW.bb....',
-                 '.........W.......',
-                 '.........W.......'],
-                ['.........w.......',
-                 '.........W.......',
-                 '........bW.......',
-                 '.........W.......',
-                 '.........W.......'],
-                ['.................',
-                 '.................',
-                 '........bb.......',
-                 '.................',
-                 '.................'],
-                ['.................',
-                 '.................',
-                 '........b........',
-                 '.................',
-                 '.................'],
-                ['.................',
-                 '.................',
-                 '........kk.......',
-                 '.................',
-                 '.................']
-            ]},
-            // Hollow walls laid like brickwork. The roof bricks reach from wall to wall,
-            // and the bell tower is tied into the end wall of the nave.
-            { id: 'cathedral', icon: '⛪',
-              colors: { wWd: WHITE, c: CYAN, rRa: RED, b: BROWN, k: DARK, sS: SLATE, y: YELLOW }, layers: [
-                ['wwwWWWdddd....',
-                 'W........wwWWW',
-                 'W........ww..b',
-                 'W........ww..b',
-                 'W........wwWWW',
-                 'wwwwWWWWdd....'],
-                ['WwcwcwcWWw....',
-                 'W........wdddd',
-                 'W........wW..b',
-                 'W........wW..b',
-                 'd........dWwww',
-                 'dwcwcwcwwd....'],
-                ['WwcwcwcWWW....',
-                 'W........wwWWw',
-                 'c........ww..w',
-                 'c........ww..w',
-                 'W........wwWWw',
-                 'WwcwcwcWWW....'],
-                ['WwcwcwcWWW....',
-                 'W........wwWWW',
-                 'c........ww..c',
-                 'c........ww..c',
-                 'W........WWWWw',
-                 'Wwcwcwcwww....'],
-                ['wwwwWWWWdd....',
-                 'W........wwWWW',
-                 'W........ww..c',
-                 'W........ww..c',
-                 'W........wwWWW',
-                 'wwwwWWWWdd....'],
-                ['aaaarrRRaa....',
-                 'aaaarrRRaawwww',
-                 'rrRRrrRRaaW..W',
-                 'rrRRrrRRaaW..W',
-                 'rrRRaaarrrwwwW',
-                 'rrRRaaarrr....'],
-                ['..............',
-                 'rrrrRRrrRRwkkw',
-                 'rrrrRRrrRRw..k',
-                 'RRRaRRrrRRw..k',
-                 'RRRaRRrrRRwkkw',
-                 '..............'],
-                ['..............',
-                 '..........wkkw',
-                 'RRRRrrrrRRw..k',
-                 'RRRRrrrrRRw..k',
-                 '..........wkkw',
-                 '..............'],
-                ['..............',
-                 '..........WwwW',
-                 '..........W..W',
-                 '..........W..W',
-                 '..........wwww',
-                 '..............'],
-                ['..............',
-                 '..........ssss',
-                 '..........ssss',
-                 '..........SSSS',
-                 '..........SSSS',
-                 '..............'],
-                ['..............',
-                 '..............',
-                 '...........ss.',
-                 '...........ss.',
-                 '..............',
-                 '..............'],
-                ['..............',
-                 '..............',
-                 '...........y..',
-                 '..............',
-                 '..............',
-                 '..............'],
-                ['..............',
-                 '...........y..',
-                 '...........y..',
-                 '...........y..',
-                 '..............',
-                 '..............'],
-                ['..............',
-                 '..............',
-                 '...........y..',
-                 '..............',
-                 '..............',
-                 '..............']
-            ]},
-            // Walls and towers are one piece of masonry: bricks run from a wall into a tower,
-            // and the keep is built into the back wall.
-            { id: 'fortress', icon: '🏰',
-              colors: { sSa: SILVER, gG: GREY, d: DARK, rR: RED, k: BLACK, y: YELLOW }, layers: [
-                ['Sss.aaaa.SSS',
-                 'SssSSSSssssa',
-                 'Sss.aaaa.SSa',
-                 '.S..aaaa..s.',
-                 '.S........s.',
-                 '.S........s.',
-                 '.S........s.',
-                 'Sss......SSS',
-                 'SssSS..sssaa',
-                 'Sss......Saa'],
-                ['SSS.aaaa.SSS',
-                 'ssssSssssSSS',
-                 'SSS.Saaa.sss',
-                 '.s..Saaa..S.',
-                 '.s........S.',
-                 '.s........S.',
-                 '.s........s.',
-                 'SSS......asa',
-                 'assss..ssasa',
-                 'SSS......SSS'],
-                ['SsS.aaSS.SaS',
-                 'SsSsaaSSsSsS',
-                 'SsS.aaSS.SsS',
-                 '.s..aaSS..s.',
-                 '.a........s.',
-                 '.a........S.',
-                 '.a........S.',
-                 'SSS......Sss',
-                 'sssSSSSssSss',
-                 'sss......Sss'],
-                ['ssS.SSSS.SSS',
-                 'ssSsSSSSsSSS',
-                 'ssS.ssss.sss',
-                 '....ssss....',
-                 '............',
-                 '............',
-                 '............',
-                 'SSs......ssS',
-                 'SSsSSaaaassS',
-                 'SSs......ssS'],
-                ['ggg.ssSS.ggG',
-                 'ggg.ssSS.ggG',
-                 'GGG.ssSS.ggG',
-                 '....Skks....',
-                 '............',
-                 '............',
-                 '............',
-                 'ggg......ggg',
-                 'gggd.dd.dggg',
-                 'GGG......GGG'],
-                ['ggG.ssSS.ggg',
-                 'ggG.ssSS.ggg',
-                 'ggG.ssSS.GGG',
-                 '....ssSS....',
-                 '............',
-                 '............',
-                 '............',
-                 'd.d......d.d',
-                 '............',
-                 'd.d......d.d'],
-                ['ggg.rrrr.ggG',
-                 'ggg.rrrr.ggG',
-                 'GGG.RRRR.ggG',
-                 '....RRRR....',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............'],
-                ['d.d......d.d',
-                 '.....rr.....',
-                 'd.d..rr..d.d',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............'],
-                ['............',
-                 '.....d......',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............'],
-                ['............',
-                 '.....d......',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............'],
-                ['............',
-                 '.....d......',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............'],
-                ['............',
-                 '.....yy.....',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............',
-                 '............']
-            ]}
+        [
+          ".yyy.",
+          ".yyy."
+        ],
+        [
+          "..yoo",
+          "..yoo"
+        ],
+        [
+          "..yy.",
+          "..yy."
         ]
-    };
-})();
+      ]
+    },
+    {
+      "id": "e2-sailboat",
+      "icon": "⛵",
+      "colors": {
+        "r": "#dc2626",
+        "d": "#b45309",
+        "D": "#b45309",
+        "m": "#78350f",
+        "s": "#ffffff",
+        "f": "#fbbf24"
+      },
+      "layers": [
+        [
+          ".rrrr.",
+          ".rrrr."
+        ],
+        [
+          "dddDDD",
+          "dddDDD"
+        ],
+        [
+          "..msss",
+          "......"
+        ],
+        [
+          "..mss.",
+          "......"
+        ],
+        [
+          "..ms..",
+          "......"
+        ],
+        [
+          "..f...",
+          "......"
+        ]
+      ]
+    },
+    {
+      "id": "e2-apple-tree",
+      "icon": "🌳",
+      "colors": {
+        "t": "#78350f",
+        "a": "#16a34a",
+        "A": "#16a34a",
+        "l": "#22c55e",
+        "L": "#22c55e",
+        "g": "#15803d",
+        "r": "#dc2626"
+      },
+      "layers": [
+        [
+          "....",
+          ".tt.",
+          ".tt.",
+          "...."
+        ],
+        [
+          "....",
+          ".tt.",
+          ".tt.",
+          "...."
+        ],
+        [
+          "....",
+          ".tt.",
+          ".tt.",
+          "...."
+        ],
+        [
+          "aaaa",
+          "aaaa",
+          "AAAA",
+          "AAAA"
+        ],
+        [
+          "llLL",
+          "llLL",
+          "llLL",
+          "llLL"
+        ],
+        [
+          "r...",
+          ".gg.",
+          ".gg.",
+          "...r"
+        ]
+      ]
+    },
+    {
+      "id": "e2-heart",
+      "icon": "💖",
+      "colors": {
+        "r": "#dc2626",
+        "R": "#dc2626"
+      },
+      "layers": [
+        [
+          "...r..."
+        ],
+        [
+          "..RRR.."
+        ],
+        [
+          ".rrRRR."
+        ],
+        [
+          "RRRRrrr"
+        ],
+        [
+          "rrrRRRR"
+        ],
+        [
+          ".RR.rr."
+        ]
+      ]
+    },
+    {
+      "id": "m2-lighthouse",
+      "icon": "🗼",
+      "colors": {
+        "g": "#6b7280",
+        "G": "#6b7280",
+        "o": "#9ca3af",
+        "r": "#dc2626",
+        "w": "#ffffff",
+        "k": "#1f2937",
+        "K": "#1f2937",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          "gggg",
+          "gggg",
+          "GGGG",
+          "GGGG"
+        ],
+        [
+          "o...",
+          ".rr.",
+          ".rr.",
+          "...o"
+        ],
+        [
+          "....",
+          ".ww.",
+          ".ww.",
+          "...."
+        ],
+        [
+          "....",
+          ".rr.",
+          ".rr.",
+          "...."
+        ],
+        [
+          "....",
+          ".ww.",
+          ".ww.",
+          "...."
+        ],
+        [
+          "....",
+          ".rr.",
+          ".rr.",
+          "...."
+        ],
+        [
+          "kkKK",
+          "kkKK",
+          "kkKK",
+          "kkKK"
+        ],
+        [
+          "....",
+          ".yy.",
+          ".yy.",
+          "...."
+        ],
+        [
+          "....",
+          ".rr.",
+          ".rr.",
+          "...."
+        ]
+      ]
+    },
+    {
+      "id": "m2-train",
+      "icon": "🚂",
+      "colors": {
+        "k": "#111827",
+        "r": "#dc2626",
+        "R": "#dc2626",
+        "b": "#2563eb",
+        "B": "#2563eb",
+        "c": "#06b6d4",
+        "n": "#1f2937",
+        "y": "#fbbf24",
+        "s": "#4b5563"
+      },
+      "layers": [
+        [
+          "kk.kk.kk",
+          "kk.kk.kk"
+        ],
+        [
+          "rrrrRRRR",
+          "rrrrRRRR"
+        ],
+        [
+          "bbbnnnny",
+          "bbbnnnny"
+        ],
+        [
+          "bcBnnnn.",
+          "bcBnnnn."
+        ],
+        [
+          "rrrry.s.",
+          "rrrry.s."
+        ],
+        [
+          "......s.",
+          "......s."
+        ]
+      ]
+    },
+    {
+      "id": "m2-car",
+      "icon": "🚗",
+      "colors": {
+        "k": "#111827",
+        "r": "#dc2626",
+        "R": "#dc2626",
+        "a": "#dc2626",
+        "e": "#dc2626",
+        "E": "#dc2626",
+        "m": "#dc2626",
+        "y": "#fbbf24",
+        "g": "#9ca3af",
+        "c": "#06b6d4",
+        "C": "#06b6d4",
+        "w": "#06b6d4",
+        "d": "#1f2937"
+      },
+      "layers": [
+        [
+          ".k..k.",
+          ".k..k.",
+          ".k..k.",
+          ".k..k."
+        ],
+        [
+          "rrrRRR",
+          "rrrRRR",
+          "RRRrrr",
+          "RRRrrr"
+        ],
+        [
+          "aeeeey",
+          "ammmmg",
+          "ammmmg",
+          "aEEEEy"
+        ],
+        [
+          ".ccw..",
+          ".ddw..",
+          ".ddw..",
+          ".CCw.."
+        ],
+        [
+          ".rrr..",
+          ".rrr..",
+          ".RRR..",
+          ".RRR.."
+        ]
+      ]
+    },
+    {
+      "id": "m2-house",
+      "icon": "🏡",
+      "colors": {
+        "L": "#9ca3af",
+        "b": "#9ca3af",
+        "S": "#9ca3af",
+        "g": "#9ca3af",
+        "d": "#78350f",
+        "h": "#ffffff",
+        "i": "#ffffff",
+        "j": "#ffffff",
+        "k": "#ffffff",
+        "m": "#ffffff",
+        "n": "#ffffff",
+        "c": "#06b6d4",
+        "C": "#06b6d4",
+        "l": "#ffffff",
+        "t": "#ffffff",
+        "v": "#ffffff",
+        "f": "#ffffff",
+        "r": "#dc2626",
+        "R": "#dc2626",
+        "q": "#dc2626",
+        "Q": "#dc2626",
+        "x": "#4b5563"
+      },
+      "layers": [
+        [
+          "LbbbbS",
+          "L....S",
+          "L....S",
+          "LdgggS"
+        ],
+        [
+          "hhhiii",
+          "j....c",
+          "j....c",
+          "kdmCCn"
+        ],
+        [
+          "lttttv",
+          "l....v",
+          "l....v",
+          "lffffv"
+        ],
+        [
+          "rrRRrr",
+          "rrRRrr",
+          "rrRRrr",
+          "rrRRrr"
+        ],
+        [
+          "......",
+          "qqqQQQ",
+          "qqqQQQ",
+          "......"
+        ],
+        [
+          "......",
+          "....x.",
+          "......",
+          "......"
+        ],
+        [
+          "......",
+          "....x.",
+          "......",
+          "......"
+        ]
+      ]
+    }
+  ],
+  "medium": [
+    {
+      "id": "h2-robot",
+      "icon": "🤖",
+      "colors": {
+        "f": "#4b5563",
+        "F": "#4b5563",
+        "l": "#9ca3af",
+        "L": "#9ca3af",
+        "n": "#dc2626",
+        "p": "#1e40af",
+        "a": "#9ca3af",
+        "b": "#2563eb",
+        "c": "#2563eb",
+        "C": "#2563eb",
+        "y": "#fbbf24",
+        "t": "#2563eb",
+        "s": "#1e40af",
+        "S": "#1e40af",
+        "k": "#4b5563",
+        "h": "#9ca3af",
+        "e": "#9ca3af",
+        "g": "#9ca3af",
+        "G": "#9ca3af",
+        "v": "#06b6d4",
+        "x": "#4b5563",
+        "o": "#dc2626"
+      },
+      "layers": [
+        [
+          ".ffFF.",
+          ".ffFF.",
+          ".ffFF."
+        ],
+        [
+          ".llLL.",
+          ".llLL.",
+          "......"
+        ],
+        [
+          ".llLL.",
+          "nllLLn",
+          "......"
+        ],
+        [
+          ".pppp.",
+          "appppa",
+          "......"
+        ],
+        [
+          ".bbbb.",
+          "acyyCa",
+          "......"
+        ],
+        [
+          ".tttt.",
+          "atttta",
+          "......"
+        ],
+        [
+          "sssSSS",
+          "sssSSS",
+          "......"
+        ],
+        [
+          "..kk..",
+          "..kk..",
+          "......"
+        ],
+        [
+          ".hhhh.",
+          ".hhhh.",
+          "......"
+        ],
+        [
+          ".eeee.",
+          ".gvvG.",
+          "......"
+        ],
+        [
+          ".hhhh.",
+          ".hhhh.",
+          "......"
+        ],
+        [
+          "....x.",
+          "......",
+          "......"
+        ],
+        [
+          "....x.",
+          "......",
+          "......"
+        ],
+        [
+          "....o.",
+          "......",
+          "......"
+        ]
+      ]
+    },
+    {
+      "id": "h2-castle",
+      "icon": "🏰",
+      "colors": {
+        "a": "#6b7280",
+        "b": "#9ca3af",
+        "c": "#9ca3af",
+        "d": "#9ca3af",
+        "e": "#9ca3af",
+        "l": "#4b5563",
+        "f": "#9ca3af",
+        "g": "#9ca3af",
+        "y": "#fbbf24",
+        "t": "#6b7280",
+        "h": "#6b7280",
+        "H": "#6b7280",
+        "u": "#9ca3af",
+        "m": "#9ca3af",
+        "r": "#dc2626",
+        "p": "#1f2937",
+        "w": "#fbbf24"
+      },
+      "layers": [
+        [
+          "aaaa..aaaa",
+          "aaaa..aaaa"
+        ],
+        [
+          "bbbc..cbbb",
+          "bbbc..cbbb"
+        ],
+        [
+          "ddelllledd",
+          "ddelllledd"
+        ],
+        [
+          "ffffggffff",
+          "ffffyyffff"
+        ],
+        [
+          "tthhhHHHtt",
+          "tthhhHHHtt"
+        ],
+        [
+          "uu......uu",
+          "uumm..mmuu"
+        ],
+        [
+          "tt......tt",
+          "tt......tt"
+        ],
+        [
+          "rr......rr",
+          "rr......rr"
+        ],
+        [
+          "p........p",
+          ".........."
+        ],
+        [
+          "p........p",
+          ".........."
+        ],
+        [
+          "w........w",
+          ".........."
+        ]
+      ]
+    },
+    {
+      "id": "h2-rocket",
+      "icon": "🚀",
+      "colors": {
+        "n": "#dc2626",
+        "e": "#dc2626",
+        "s": "#dc2626",
+        "w": "#dc2626",
+        "a": "#1f2937",
+        "b": "#1f2937",
+        "c": "#1f2937",
+        "d": "#1f2937",
+        "p": "#ffffff",
+        "q": "#ffffff",
+        "u": "#ffffff",
+        "v": "#ffffff",
+        "f": "#ffffff",
+        "g": "#ffffff",
+        "i": "#06b6d4",
+        "P": "#dc2626",
+        "Q": "#dc2626"
+      },
+      "layers": [
+        [
+          "...n....",
+          "...n....",
+          "..anbb..",
+          "..aneeee",
+          "wwwwsc..",
+          "..ddsc..",
+          "....s...",
+          "....s..."
+        ],
+        [
+          "........",
+          "...n....",
+          "..anbb..",
+          "..aneee.",
+          ".wwwsc..",
+          "..ddsc..",
+          "....s...",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..pppp..",
+          "..pppp..",
+          "..qqqq..",
+          "..qqqq..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..uuvv..",
+          "..uuvv..",
+          "..uuvv..",
+          "..uuvv..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..pppp..",
+          "..pppp..",
+          "..qqqq..",
+          "..fiig..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..uuvv..",
+          "..uuvv..",
+          "..uuvv..",
+          "..uuvv..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..PPPP..",
+          "..PPPP..",
+          "..QQQQ..",
+          "..QQQQ..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "...ff...",
+          "..pppp..",
+          "..pppp..",
+          "...gg...",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "........",
+          "...PP...",
+          "...PP...",
+          "........",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "........",
+          "...PP...",
+          "...PP...",
+          "........",
+          "........",
+          "........"
+        ]
+      ]
+    },
+    {
+      "id": "helicopter",
+      "icon": "🚁",
+      "colors": {
+        "sS": "#4b5563",
+        "rRa": "#dc2626",
+        "cCb": "#06b6d4",
+        "d": "#1f2937",
+        "w": "#ffffff",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          ".............",
+          ".............",
+          ".....SSSSsss.",
+          ".............",
+          ".............",
+          ".....SSSSsss.",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          "......s...s..",
+          ".............",
+          ".............",
+          "......s...s..",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          "......RRRrry.",
+          "......RRRrrR.",
+          "......aaarrR.",
+          "......aaarry.",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          "......aaaaCC.",
+          "RRRrrrrRRRcc.",
+          "RRRrrrraaaCC.",
+          "......RRRRCC.",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          "......aaacCC.",
+          "RRRRrrrrRcCC.",
+          "RRRRrrrrRcbb.",
+          "......aaRcbb.",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          "......aaaaR..",
+          "rr....rrrrR..",
+          "RR....rrrrR..",
+          "......RRRRr..",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          ".............",
+          "w.......ss...",
+          "w.......ss...",
+          ".............",
+          ".............",
+          "............."
+        ],
+        [
+          ".............",
+          ".............",
+          ".............",
+          ".....dddd....",
+          ".........dddd",
+          ".............",
+          ".............",
+          "............."
+        ],
+        [
+          "........d....",
+          "........d....",
+          "........d....",
+          "........d....",
+          ".........d...",
+          ".........d...",
+          ".........d...",
+          ".........d..."
+        ]
+      ]
+    },
+    {
+      "id": "tractor",
+      "icon": "🚜",
+      "colors": {
+        "kK": "#111827",
+        "gGa": "#16a34a",
+        "yYb": "#fbbf24",
+        "r": "#dc2626",
+        "d": "#1f2937",
+        "s": "#9ca3af"
+      },
+      "layers": [
+        [
+          ".kk....kk.",
+          ".......kk.",
+          ".......kk.",
+          ".......kk.",
+          ".......KK.",
+          ".kk....KK."
+        ],
+        [
+          "KkkK...kk.",
+          ".kk.aaaaGG",
+          ".kk.aaaaGG",
+          ".kk.ggggGG",
+          ".KK.ggggGG",
+          "kKKk...kk."
+        ],
+        [
+          "kkkk......",
+          ".ggggGGGGg",
+          ".aaaaGGGGs",
+          ".Gggggaaas",
+          ".GggggGGGG",
+          "kkkk......"
+        ],
+        [
+          ".kk.......",
+          ".d..daggay",
+          "..rr.aggGG",
+          "..rr.aggaa",
+          ".d..dGGGGy",
+          ".kk......."
+        ],
+        [
+          "..........",
+          ".d..d.....",
+          ".......d..",
+          "..........",
+          ".d..d.....",
+          ".........."
+        ],
+        [
+          "..........",
+          ".d..d.....",
+          ".......d..",
+          "..........",
+          ".d..d.....",
+          ".........."
+        ],
+        [
+          "..........",
+          "bbbYYY....",
+          "bbbYYY.d..",
+          "yyyybb....",
+          "yyyybb....",
+          ".........."
+        ]
+      ]
+    },
+    {
+      "id": "mushroom",
+      "icon": "🍄",
+      "colors": {
+        "wW": "#ffffff",
+        "rRa": "#dc2626"
+      },
+      "layers": [
+        [
+          "........",
+          "........",
+          "..WWWW..",
+          "..WWWW..",
+          "..wwww..",
+          "..wwww..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..wwWW..",
+          "..wwWW..",
+          "..wwWW..",
+          "..wwWW..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..wwww..",
+          "..wwww..",
+          "..WWWW..",
+          "..WWWW..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..WWww..",
+          "..WWww..",
+          "..WWww..",
+          "..WWww..",
+          "........",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "..WWWW..",
+          "..WWWW..",
+          "..wwww..",
+          "..wwww..",
+          "........",
+          "........"
+        ],
+        [
+          "..RRRR..",
+          ".rrrraa.",
+          "arrrraaR",
+          "aRaRRaaR",
+          "aRaRRaaR",
+          "aRrRRrrR",
+          ".RrRRrr.",
+          "..raaa.."
+        ],
+        [
+          "..RwwR..",
+          ".aRwwRa.",
+          "rrRrrRrr",
+          "wwRrrRww",
+          "wwarraww",
+          "RrarrarR",
+          ".rawwar.",
+          "..awwa.."
+        ],
+        [
+          "........",
+          "..aaaaw.",
+          ".Raaaaw.",
+          ".Rrrrra.",
+          ".Rrrrra.",
+          ".wwRRRa.",
+          ".wwRRR..",
+          "........"
+        ],
+        [
+          "........",
+          "........",
+          "...rr...",
+          "..rwwr..",
+          "..rwwr..",
+          "...rr...",
+          "........",
+          "........"
+        ]
+      ]
+    },
+    {
+      "id": "school-bus",
+      "icon": "🚌",
+      "colors": {
+        "k": "#111827",
+        "yYa": "#fbbf24",
+        "c": "#06b6d4",
+        "w": "#ffffff",
+        "r": "#dc2626",
+        "dD": "#1f2937"
+      },
+      "layers": [
+        [
+          ".kk.....kk..",
+          ".kk.....kk..",
+          ".kk.....kk..",
+          ".kk.....kk.."
+        ],
+        [
+          "ryyyyYYYYyyw",
+          "ayyyyYYYYyyY",
+          "aYYYYaaaayyY",
+          "rYYYYaaaayyw"
+        ],
+        [
+          "dDDDddddDDDd",
+          "d..........d",
+          "d..........d",
+          "DDDddddDDDDd"
+        ],
+        [
+          "yccyccyccyyy",
+          "y..........c",
+          "y..........c",
+          "yccyccyccydy"
+        ],
+        [
+          "yccyccyccyyy",
+          "c..........c",
+          "c..........c",
+          "yccyccyccydy"
+        ],
+        [
+          "yyyyYYYYyyyy",
+          "yyyyYYYYyyyy",
+          "YYYYyyyyYYYY",
+          "YYYYyyyyYYYY"
+        ]
+      ]
+    },
+    {
+      "id": "steamship",
+      "icon": "🚢",
+      "colors": {
+        "rRe": "#dc2626",
+        "nNaf": "#1e40af",
+        "tTbd": "#b45309",
+        "wW": "#ffffff",
+        "c": "#06b6d4",
+        "k": "#111827",
+        "o": "#f97316",
+        "s": "#9ca3af"
+      },
+      "layers": [
+        [
+          "...............",
+          ".RRreeeerreeee.",
+          ".RRreeeerreeee.",
+          ".RRrRRRRrrRRRR.",
+          ".RRrRRRRrrRRRR.",
+          "..............."
+        ],
+        [
+          "aaaannffffaan..",
+          "aaaannffffaana.",
+          "NNNNnnNNNNaanNN",
+          "NNNNnnNNNNaanNN",
+          "nnnnaaaannnnNn.",
+          "nnnnaaaannnnN.."
+        ],
+        [
+          "Tddddbbbbdddd..",
+          "Tddddbbbbddddt.",
+          "TttTTTTttTTTTtT",
+          "TttTTTTttTTTTtT",
+          "bttbbbbttbbbbt.",
+          "bttbbbbttbbbb.."
+        ],
+        [
+          "...............",
+          "...wcwcwcww....",
+          ".s.wWwWwWww.s..",
+          ".s.wWwWwWww....",
+          "...wcwcwcww....",
+          "..............."
+        ],
+        [
+          "...............",
+          ".......WcWW....",
+          "....oo.Wwwc.s..",
+          "....oo.Wwwc....",
+          ".......WcWW....",
+          "..............."
+        ],
+        [
+          "...............",
+          ".......wwWW....",
+          "....oo.wwWW.s..",
+          "....oo.wwWW....",
+          ".......wwWW....",
+          "..............."
+        ],
+        [
+          "...............",
+          "...............",
+          "....kk.........",
+          "....kk.........",
+          "...............",
+          "..............."
+        ]
+      ]
+    }
+  ],
+  "hard": [
+    {
+      "id": "airliner",
+      "icon": "✈️",
+      "colors": {
+        "wWad": "#ffffff",
+        "nNef": "#2563eb",
+        "c": "#06b6d4",
+        "kK": "#1f2937",
+        "g": "#9ca3af",
+        "b": "#111827",
+        "r": "#dc2626"
+      },
+      "layers": [
+        [
+          "....................",
+          "....................",
+          "......ggg...........",
+          "....................",
+          "....................",
+          ".......ggg..........",
+          "....................",
+          "....................",
+          "........bb..........",
+          "...............b....",
+          "........bb..........",
+          "....................",
+          "....................",
+          ".......ggg..........",
+          "....................",
+          "....................",
+          "......ggg...........",
+          "....................",
+          "...................."
+        ],
+        [
+          "....wWW.............",
+          "....wWW.............",
+          ".....WWww...........",
+          ".....WWww...........",
+          "......awwda.........",
+          "......adWWa.........",
+          ".......dWWaWW.......",
+          ".......dWWaWW.......",
+          ".WWwwwwdWWwWWwwWWWW.",
+          ".WWwwwwaaawWWwwWWWW.",
+          ".wwWWWWwWWwaawwaaaa.",
+          ".......wWWdaa.......",
+          ".......wWWdaa.......",
+          "......WwWWd.........",
+          "......Wawwd.........",
+          ".....wWaW...........",
+          ".....wWaW...........",
+          "....Wwa.............",
+          "....Wwa............."
+        ],
+        [
+          "....WWW.............",
+          "....WWW.............",
+          ".....wwww...........",
+          ".....wwww...........",
+          "......WWaaa.........",
+          "......WWaaa.........",
+          ".......wwwwWW.......",
+          ".......wwwwWW.......",
+          ".eeeeNNNNffffnnnnee.",
+          "NNNNnnnneeeNNNeeNNNN",
+          ".eeennnneeeNNNeennn.",
+          ".......WWWWww.......",
+          ".......WWWWww.......",
+          "......wwwwa.........",
+          "......wwwwa.........",
+          ".....WWWW...........",
+          ".....WWWW...........",
+          "....www.............",
+          "....WWW............."
+        ],
+        [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          ".wccwccwccwccwccwwk.",
+          "WwWWwWWwWWwWWwWWwwkK",
+          ".wccwccwccwccwccwwk.",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "...................."
+        ],
+        [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          ".ww.................",
+          ".ww.................",
+          ".ww.................",
+          ".wwWWWWwwwwWWWWaaw..",
+          "WWWwwwwWWWWwwwwaaw..",
+          ".aawwwwWWWWwwwwaaw..",
+          ".aa.................",
+          ".aa.................",
+          ".aa.................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "...................."
+        ],
+        [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "nnnn................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "...................."
+        ],
+        [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "nnn.................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "...................."
+        ],
+        [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "rr..................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "...................."
+        ]
+      ]
+    },
+    {
+      "id": "greek-temple",
+      "icon": "🏛️",
+      "colors": {
+        "sSab": "#9ca3af",
+        "wW": "#ffffff",
+        "tTe": "#b45309",
+        "k": "#1f2937",
+        "rRcd": "#dc2626",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          "ssaaaSSSSss",
+          "ssaaaSSSSss",
+          "ss.......ss",
+          "SS.......ss",
+          "SS.......SS",
+          "SS.......SS",
+          "SS.......SS",
+          "sssSSSSssss",
+          "sssSSSSssss"
+        ],
+        [
+          "...........",
+          ".Saaaabbbb.",
+          ".Sssssbbbb.",
+          ".SssssSSSS.",
+          ".SaabbSSSS.",
+          ".saabbssaa.",
+          ".saabbssaa.",
+          ".saabbssaa.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".w.w.w.w.w.",
+          "...........",
+          ".w.TTttT.w.",
+          "...TTttk...",
+          ".w.TTttT.w.",
+          "...........",
+          ".w.w.w.w.w.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".w.w.w.w.w.",
+          "...........",
+          ".w.ttttT.w.",
+          "...ttttk...",
+          ".w.eeeeT.w.",
+          "...........",
+          ".w.w.w.w.w.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".w.w.w.w.w.",
+          "...........",
+          ".w.TTttT.w.",
+          "...TTttk...",
+          ".w.TTttT.w.",
+          "...........",
+          ".w.w.w.w.w.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".w.w.w.w.w.",
+          "...........",
+          ".w.TTTtt.w.",
+          "...TTTtt...",
+          ".w.eeett.w.",
+          "...........",
+          ".w.w.w.w.w.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".w.w.w.w.w.",
+          "...........",
+          ".w.Teeee.w.",
+          "...Ttttt...",
+          ".w.Ttttt.w.",
+          "...........",
+          ".w.w.w.w.w.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".wwwwWWWWw.",
+          ".W.......w.",
+          ".W.......w.",
+          ".W.......W.",
+          ".w.......W.",
+          ".w.......W.",
+          ".WWWWwwwwW.",
+          "..........."
+        ],
+        [
+          "...........",
+          ".cRRrrRRRR.",
+          ".cRRrrRRRR.",
+          ".cRRrrcccc.",
+          ".cRRrrRRRR.",
+          ".rrccdRRRR.",
+          ".rrccdrrrr.",
+          ".rrccdrrrr.",
+          "..........."
+        ],
+        [
+          "...........",
+          "...........",
+          ".WRRRccccW.",
+          ".wccrrRRRW.",
+          ".wccrrRRRw.",
+          ".wccrrcccw.",
+          ".wccrrcccw.",
+          "...........",
+          "..........."
+        ],
+        [
+          "...........",
+          "...........",
+          "...........",
+          ".wRRRrrRRw.",
+          ".wRRRrrRRw.",
+          ".wcccrrRRw.",
+          "...........",
+          "...........",
+          "..........."
+        ],
+        [
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          ".wRRRrrrrw.",
+          "...........",
+          "...........",
+          "...........",
+          "..........."
+        ],
+        [
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          ".........y.",
+          "...........",
+          "...........",
+          "...........",
+          "..........."
+        ]
+      ]
+    },
+    {
+      "id": "pirate-ship",
+      "icon": "🏴‍☠️",
+      "colors": {
+        "bBac": "#78350f",
+        "yY": "#fbbf24",
+        "tTd": "#b45309",
+        "wW": "#ffffff",
+        "k": "#111827"
+      },
+      "layers": [
+        [
+          "bbbbaaaaccccaaa..",
+          "bbbbBBbbbbBBBbbB.",
+          "BBaaBBbbbbBBBbbBb",
+          "BBaaBBcccaaaabbB.",
+          "BBaaBBcccaaaabb.."
+        ],
+        [
+          "BBBccccaaaacccc..",
+          "abbbbBBBBbbbbBBB.",
+          "abbbbBBBBbbbbaaaa",
+          "BBBBccccaaaaBBBB.",
+          "BBBBccccaaaabbb.."
+        ],
+        [
+          "YyyyYYYYyyyYYYY..",
+          "YddttttTTTTtttty.",
+          "YddttttTTTTttttTy",
+          "YddTTTTttttTTTTy.",
+          "yyyYYYYyyyyYYYY.."
+        ],
+        [
+          "BBaaabbbbBBBaaa..",
+          "BBaaa.......aaab.",
+          "BBbbb...b..BBBBbB",
+          "BBbbb.......aaab.",
+          "aaaaBBBBbbbbaaa.."
+        ],
+        [
+          "bbbBB............",
+          "B................",
+          "B.b.....b..b.....",
+          "B................",
+          "Bbbbb............"
+        ],
+        [
+          ".........w..w....",
+          ".........w..w....",
+          "y.b.....bw.bw....",
+          ".........w..w....",
+          ".........W..W...."
+        ],
+        [
+          "...W.....W..W....",
+          "...W.....W..w....",
+          "..bw....bw.bw....",
+          "...w.....w..w....",
+          "...w.....w..w...."
+        ],
+        [
+          "...W.....W..W....",
+          "...w.....w..W....",
+          "..bw....bw.bw....",
+          "...w.....w..w....",
+          "...w.....w..w...."
+        ],
+        [
+          "...W.....W..W....",
+          "...W.....W..w....",
+          "..bW....bW.bw....",
+          "...w.....w..w....",
+          "...w.....w..w...."
+        ],
+        [
+          ".........w.......",
+          ".........W.......",
+          "..bb....bW.bb....",
+          ".........W.......",
+          ".........W......."
+        ],
+        [
+          ".........w.......",
+          ".........W.......",
+          "........bW.......",
+          ".........W.......",
+          ".........W......."
+        ],
+        [
+          ".................",
+          ".................",
+          "........bb.......",
+          ".................",
+          "................."
+        ],
+        [
+          ".................",
+          ".................",
+          "........b........",
+          ".................",
+          "................."
+        ],
+        [
+          ".................",
+          ".................",
+          "........kk.......",
+          ".................",
+          "................."
+        ]
+      ]
+    },
+    {
+      "id": "cathedral",
+      "icon": "⛪",
+      "colors": {
+        "wWd": "#ffffff",
+        "c": "#06b6d4",
+        "rRa": "#dc2626",
+        "b": "#78350f",
+        "k": "#1f2937",
+        "sS": "#4b5563",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          "wwwWWWdddd....",
+          "W........wwWWW",
+          "W........ww..b",
+          "W........ww..b",
+          "W........wwWWW",
+          "wwwwWWWWdd...."
+        ],
+        [
+          "WwcwcwcWWw....",
+          "W........wdddd",
+          "W........wW..b",
+          "W........wW..b",
+          "d........dWwww",
+          "dwcwcwcwwd...."
+        ],
+        [
+          "WwcwcwcWWW....",
+          "W........wwWWw",
+          "c........ww..w",
+          "c........ww..w",
+          "W........wwWWw",
+          "WwcwcwcWWW...."
+        ],
+        [
+          "WwcwcwcWWW....",
+          "W........wwWWW",
+          "c........ww..c",
+          "c........ww..c",
+          "W........WWWWw",
+          "Wwcwcwcwww...."
+        ],
+        [
+          "wwwwWWWWdd....",
+          "W........wwWWW",
+          "W........ww..c",
+          "W........ww..c",
+          "W........wwWWW",
+          "wwwwWWWWdd...."
+        ],
+        [
+          "aaaarrRRaa....",
+          "aaaarrRRaawwww",
+          "rrRRrrRRaaW..W",
+          "rrRRrrRRaaW..W",
+          "rrRRaaarrrwwwW",
+          "rrRRaaarrr...."
+        ],
+        [
+          "..............",
+          "rrrrRRrrRRwkkw",
+          "rrrrRRrrRRw..k",
+          "RRRaRRrrRRw..k",
+          "RRRaRRrrRRwkkw",
+          ".............."
+        ],
+        [
+          "..............",
+          "..........wkkw",
+          "RRRRrrrrRRw..k",
+          "RRRRrrrrRRw..k",
+          "..........wkkw",
+          ".............."
+        ],
+        [
+          "..............",
+          "..........WwwW",
+          "..........W..W",
+          "..........W..W",
+          "..........wwww",
+          ".............."
+        ],
+        [
+          "..............",
+          "..........ssss",
+          "..........ssss",
+          "..........SSSS",
+          "..........SSSS",
+          ".............."
+        ],
+        [
+          "..............",
+          "..............",
+          "...........ss.",
+          "...........ss.",
+          "..............",
+          ".............."
+        ],
+        [
+          "..............",
+          "..............",
+          "...........y..",
+          "..............",
+          "..............",
+          ".............."
+        ],
+        [
+          "..............",
+          "...........y..",
+          "...........y..",
+          "...........y..",
+          "..............",
+          ".............."
+        ],
+        [
+          "..............",
+          "..............",
+          "...........y..",
+          "..............",
+          "..............",
+          ".............."
+        ]
+      ]
+    },
+    {
+      "id": "fortress",
+      "icon": "🏰",
+      "colors": {
+        "sSa": "#9ca3af",
+        "gG": "#6b7280",
+        "d": "#1f2937",
+        "rR": "#dc2626",
+        "k": "#111827",
+        "y": "#fbbf24"
+      },
+      "layers": [
+        [
+          "Sss.aaaa.SSS",
+          "SssSSSSssssa",
+          "Sss.aaaa.SSa",
+          ".S..aaaa..s.",
+          ".S........s.",
+          ".S........s.",
+          ".S........s.",
+          "Sss......SSS",
+          "SssSS..sssaa",
+          "Sss......Saa"
+        ],
+        [
+          "SSS.aaaa.SSS",
+          "ssssSssssSSS",
+          "SSS.Saaa.sss",
+          ".s..Saaa..S.",
+          ".s........S.",
+          ".s........S.",
+          ".s........s.",
+          "SSS......asa",
+          "assss..ssasa",
+          "SSS......SSS"
+        ],
+        [
+          "SsS.aaSS.SaS",
+          "SsSsaaSSsSsS",
+          "SsS.aaSS.SsS",
+          ".s..aaSS..s.",
+          ".a........s.",
+          ".a........S.",
+          ".a........S.",
+          "SSS......Sss",
+          "sssSSSSssSss",
+          "sss......Sss"
+        ],
+        [
+          "ssS.SSSS.SSS",
+          "ssSsSSSSsSSS",
+          "ssS.ssss.sss",
+          "....ssss....",
+          "............",
+          "............",
+          "............",
+          "SSs......ssS",
+          "SSsSSaaaassS",
+          "SSs......ssS"
+        ],
+        [
+          "ggg.ssSS.ggG",
+          "ggg.ssSS.ggG",
+          "GGG.ssSS.ggG",
+          "....Skks....",
+          "............",
+          "............",
+          "............",
+          "ggg......ggg",
+          "gggd.dd.dggg",
+          "GGG......GGG"
+        ],
+        [
+          "ggG.ssSS.ggg",
+          "ggG.ssSS.ggg",
+          "ggG.ssSS.GGG",
+          "....ssSS....",
+          "............",
+          "............",
+          "............",
+          "d.d......d.d",
+          "............",
+          "d.d......d.d"
+        ],
+        [
+          "ggg.rrrr.ggG",
+          "ggg.rrrr.ggG",
+          "GGG.RRRR.ggG",
+          "....RRRR....",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ],
+        [
+          "d.d......d.d",
+          ".....rr.....",
+          "d.d..rr..d.d",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ],
+        [
+          "............",
+          ".....d......",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ],
+        [
+          "............",
+          ".....d......",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ],
+        [
+          "............",
+          ".....d......",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ],
+        [
+          "............",
+          ".....yy.....",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "............"
+        ]
+      ]
+    }
+  ]
+};
