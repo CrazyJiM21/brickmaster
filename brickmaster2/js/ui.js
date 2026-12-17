@@ -31,10 +31,60 @@ const UI = (() => {
         // Browsers only allow sound after a user gesture.
         document.addEventListener('pointerdown', () => Sfx.unlock(), { once: true });
 
+        initBuilds();
         buildPalette();
         setTheme(Store.data.settings.dark, false);
         setSound(Store.data.settings.sound, false);
         updateStars();
+    }
+
+    function initBuilds() {
+        const dialog = byId('builds');
+        byId('builds-btn').addEventListener('click', () => {
+            renderBuilds();
+            dialog.showModal();
+            byId('build-list').querySelector('.current').scrollIntoView({ block: 'nearest' });
+        });
+        byId('builds-close').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', e => {
+            if (e.target !== dialog) return;
+            const rect = dialog.getBoundingClientRect();
+            if (e.clientX < rect.left || e.clientX > rect.right ||
+                e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
+        });
+        byId('build-new').addEventListener('click', () => {
+            Store.createBuild();
+            dialog.close();
+            FreeBuild.enter();
+        });
+    }
+
+    function renderBuilds() {
+        const list = byId('build-list');
+        list.replaceChildren();
+        for (const build of Store.data.builds) {
+            const row = byId('build-row').content.firstElementChild.cloneNode(true);
+            const current = build.id === Store.data.activeBuildId;
+            row.classList.toggle('current', current);
+            const name = row.querySelector('strong');
+            name.textContent = build.name;
+            row.querySelector('small').textContent = 'Деталей: ' + build.pieces.length;
+            const open = row.querySelector('.build-open');
+            if (current) {
+                open.textContent = 'Открыта';
+                open.disabled = true;
+            }
+            open.addEventListener('click', () => {
+                Store.openBuild(build.id);
+                byId('builds').close();
+                FreeBuild.enter();
+            });
+            row.querySelector('.build-rename').addEventListener('click', () => {
+                Store.renameBuild(build.id, prompt('Название сборки', build.name));
+                name.textContent = build.name;
+            });
+            list.appendChild(row);
+        }
     }
 
     // 'free' or 'puzzle'; the stylesheet shows and hides panels by body[data-mode].

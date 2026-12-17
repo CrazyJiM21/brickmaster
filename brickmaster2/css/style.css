@@ -107,6 +107,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .ui-btn.accent { background: var(--accent); border-color: transparent; color: #000; }
 .ui-btn.accent:hover { background: #d97706; }
 .ui-btn.danger { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3); color: #ef4444; }
+body[data-mode="puzzle"] #builds-btn,
 body[data-mode="puzzle"] #reset-btn { display: none; }
 
 .chip-btn {
@@ -236,6 +237,14 @@ body[data-mode="puzzle"] #controls { display: none; }
     max-height: calc(100% - 16px - 2 * max(var(--safe-top), var(--safe-bottom)));
     display: flex; flex-direction: column;
 }
+#builds { margin: 0; max-width: 500px; color: var(--text-main); }
+#builds:not([open]) { display: none; }
+#builds::backdrop { background: rgba(0, 0, 0, 0.55); }
+#build-list { overflow-y: auto; margin-top: 12px; }
+.build-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border-color); }
+.build-info { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.build-info small { display: block; margin-top: 4px; color: var(--text-dim); }
+.build-row.current strong, .build-open:disabled { color: var(--accent); }
 .library-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .menu-title { margin: 0; font-size: 1.25rem; font-weight: 900; }
 .menu-close { color: var(--text-dim); background: none; border: none; font-size: 1.1rem; }
@@ -264,6 +273,12 @@ body[data-mode="puzzle"] #controls { display: none; }
 .bp-stars i { font-style: normal; color: var(--track-bg); }
 
 /* ---------- Narrow screens: the tray becomes a strip along the bottom ---------- */
+
+@media (max-width: 420px) {
+    .top-bar .title { display: none; }
+    .top-bar .top-actions { width: 100%; justify-content: space-between; }
+    #builds { padding: 14px; }
+}
 
 @media (max-width: 760px) {
     :root { --bar-h: 46px; --bar-pad: 10px; }

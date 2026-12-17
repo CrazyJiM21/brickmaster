@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="brickmaster2/css/style.css?v=6387161b">
+    <link rel="stylesheet" href="brickmaster2/css/style.css?v=93f50ca2">
 </head>
 <body data-mode="free">
 
@@ -23,6 +23,7 @@
                 <div class="star-total" title="Stars earned">★ <b id="star-total">0</b></div>
                 <button class="ui-btn" id="sound-btn" title="Sound on">🔊</button>
                 <button class="ui-btn" id="theme-btn"><span id="theme-icon">☀️</span><span class="btn-text" id="theme-text">Light</span></button>
+                <button class="ui-btn" id="builds-btn" title="Мои сборки" aria-label="Мои сборки">📁<span class="btn-text">Мои сборки</span></button>
                 <button class="ui-btn accent" id="library-btn">📖 Library</button>
                 <button class="ui-btn danger" id="reset-btn" title="Clear the free build">🗑<span class="btn-text">Reset</span></button>
             </div>
@@ -96,6 +97,22 @@
         </section>
     </div>
 
+    <dialog id="builds" class="library" aria-labelledby="builds-title" lang="ru">
+        <div class="library-head">
+            <h2 class="menu-title" id="builds-title">Мои сборки</h2>
+            <button id="builds-close" class="menu-close" aria-label="Закрыть">✕</button>
+        </div>
+        <button id="build-new" class="chip-btn accent">＋ Новая сборка</button>
+        <div id="build-list"></div>
+        <template id="build-row">
+            <div class="build-row">
+                <div class="build-info"><strong></strong><small></small></div>
+                <button class="chip-btn build-open">Открыть</button>
+                <button class="chip-btn build-rename" title="Переименовать" aria-label="Переименовать">✎</button>
+            </div>
+        </template>
+    </dialog>
+
     <!-- Library of sets -->
     <div id="library-backdrop" class="library-backdrop" hidden></div>
     <section id="library" class="library" hidden>
@@ -133,7 +150,7 @@
     <script src="brickmaster2/js/drag.js?v=0cac8fd0"></script>
     <script src="brickmaster2/js/puzzle.js?v=1a88ec30"></script>
     <script src="brickmaster2/js/freebuild.js?v=7f87c3e9"></script>
-    <script src="brickmaster2/js/ui.js?v=93f4028b"></script>
+    <script src="brickmaster2/js/ui.js?v=3ec0139a"></script>
     <script src="brickmaster2/js/main.js?v=82bedbbf"></script>
 </body>
 </html>
