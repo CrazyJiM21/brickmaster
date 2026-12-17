@@ -95,7 +95,7 @@ const Pieces = (() => {
     // layer each group of equal characters is one brick, and 1x1 bricks of one character
     // standing on each other become a pillar.
     function fromLayers(scheme) {
-        const fail = text => { throw new Error(`Set "${scheme.name}": ${text}`); };
+        const fail = text => { throw new Error(`Set "${scheme.id}": ${text}`); };
         // A key of `colors` lists all the characters drawn in that colour.
         const colorOf = {};
         Object.keys(scheme.colors).forEach(marks => [...marks].forEach(mark => { colorOf[mark] = scheme.colors[marks].toLowerCase(); }));
@@ -144,7 +144,7 @@ const Pieces = (() => {
         result.forEach(p => { delete p.mark; });
 
         const loose = looseCount(result);
-        if (loose) console.warn(`Set "${scheme.name}": ${loose} piece(s) are not held by studs`);
+        if (loose) console.warn(`Set "${scheme.id}": ${loose} piece(s) are not held by studs`);
         return result;
     }
 

@@ -80,7 +80,7 @@ const Puzzle = (() => {
     function editCopy() {
         if (!s || s.phase !== 'done') return;
         const center = s.center.clone(), radius = s.radius;
-        Store.createBuild(s.scheme.name + ' — копия', FreeBuild.snapshot());
+        Store.createBuild(s.scheme.id, FreeBuild.snapshot());
         exit();
         Stage.frame(center, Math.max(radius * KEEP_VIEW_SCALE, KEEP_VIEW_MIN));
     }
@@ -222,7 +222,7 @@ const Puzzle = (() => {
         s.misses++;
         Sfx.miss();
         const wanted = s.steps[s.stepIdx].some(p => !p.filled && p.shape === shape && p.c === color);
-        Booklet.say(wanted ? 'Not there. Check the picture.' : 'This step needs other pieces.');
+        Booklet.say(wanted ? 'wrongPlace' : 'wrongPiece');
         Booklet.refresh();
     }
 
@@ -273,7 +273,7 @@ const Puzzle = (() => {
         Stage.frame(new THREE.Vector3(s.center.x, s.center.y - s.radius * 0.45, s.center.z), s.radius * 1.15);
         Stage.controls.autoRotate = true;
         UI.showResults({
-            tier: s.tier, id: s.scheme.id, name: s.scheme.name,
+            tier: s.tier, id: s.scheme.id,
             stars, time: s.finalTime, par, misses: s.misses, hintUsed: s.hintUsed, clean, fast, unlocked
         });
     }

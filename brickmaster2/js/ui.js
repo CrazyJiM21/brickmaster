@@ -5,7 +5,8 @@
  */
 const UI = (() => {
     const TIERS = ['easy', 'medium', 'hard'];
-    const TIER_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+    const { t } = I18n;
+    let cover = null;
     const byId = id => document.getElementById(id);
     let tab = 'easy';
     let lastResult = null;
@@ -26,16 +27,36 @@ const UI = (() => {
         byId('res-library').addEventListener('click', () => toggleLibrary(true));
         byId('res-free').addEventListener('click', () => Puzzle.exit());
         byId('res-copy').addEventListener('click', () => Puzzle.editCopy());
-        TIERS.forEach(t => byId('tab-' + t).addEventListener('click', () => { tab = t; renderLibrary(); }));
+        TIERS.forEach(tier => byId('tab-' + tier).addEventListener('click', () => { tab = tier; renderLibrary(); }));
         document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleLibrary(false); });
         // Browsers only allow sound after a user gesture.
         document.addEventListener('pointerdown', () => Sfx.unlock(), { once: true });
 
+        byId('language-btn').addEventListener('click', () => {
+            Store.data.settings.language = I18n.language() === 'en' ? 'ru' : 'en';
+            Store.save();
+            refreshLanguage();
+        });
         initBuilds();
         buildPalette();
         setTheme(Store.data.settings.dark, false);
         setSound(Store.data.settings.sound, false);
         updateStars();
+        refreshLanguage();
+    }
+
+    function refreshLanguage() {
+        document.documentElement.lang = I18n.language();
+        I18n.translate();
+        I18n.translate(byId('build-row').content);
+        updateSettingsLabels();
+        Tray.updateLabel();
+        Booklet.refresh();
+        if (cover) showCover(cover.scheme, cover.count);
+        if (!byId('results').hidden) renderResultText(lastResult);
+        if (!byId('library').hidden) renderLibrary();
+        if (byId('builds').open) renderBuilds();
+        layoutView();
     }
 
     function initBuilds() {
@@ -67,11 +88,11 @@ const UI = (() => {
             const current = build.id === Store.data.activeBuildId;
             row.classList.toggle('current', current);
             const name = row.querySelector('strong');
-            name.textContent = build.name;
-            row.querySelector('small').textContent = 'Деталей: ' + build.pieces.length;
+            name.textContent = I18n.buildName(build);
+            row.querySelector('small').textContent = t('count', { n: build.pieces.length });
             const open = row.querySelector('.build-open');
             if (current) {
-                open.textContent = 'Открыта';
+                open.textContent = t('current');
                 open.disabled = true;
             }
             open.addEventListener('click', () => {
@@ -80,8 +101,8 @@ const UI = (() => {
                 FreeBuild.enter();
             });
             row.querySelector('.build-rename').addEventListener('click', () => {
-                Store.renameBuild(build.id, prompt('Название сборки', build.name));
-                name.textContent = build.name;
+                Store.renameBuild(build.id, prompt(t('buildName'), I18n.buildName(build)));
+                name.textContent = I18n.buildName(build);
             });
             list.appendChild(row);
         }
@@ -108,21 +129,25 @@ const UI = (() => {
 
     // ---- Settings ----
 
+    function updateSettingsLabels() {
+        const { dark, sound } = Store.data.settings;
+        byId('theme-btn').title = byId('theme-text').textContent = t(dark ? 'light' : 'dark');
+        byId('sound-btn').title = t(sound ? 'soundOn' : 'soundOff');
+    }
+
     function setTheme(dark, persist) {
         document.body.classList.toggle('light-theme', !dark);
         byId('theme-icon').textContent = dark ? '☀️' : '🌙';
-        byId('theme-text').textContent = dark ? 'Light' : 'Dark';
         Stage.setTheme(dark);
         Tray.setTheme(dark);
         Booklet.setTheme(dark);
-        if (persist) { Store.data.settings.dark = dark; Store.save(); }
+        if (persist) { Store.data.settings.dark = dark; Store.save(); updateSettingsLabels(); }
     }
 
     function setSound(on, persist) {
         Sfx.setEnabled(on);
         byId('sound-btn').textContent = on ? '🔊' : '🔇';
-        byId('sound-btn').title = on ? 'Sound on' : 'Sound off';
-        if (persist) { Store.data.settings.sound = on; Store.save(); }
+        if (persist) { Store.data.settings.sound = on; Store.save(); updateSettingsLabels(); }
     }
 
     function updateStars() {
@@ -163,16 +188,16 @@ const UI = (() => {
 
     function renderLibrary() {
         const total = Store.totalStars();
-        TIERS.forEach(t => {
-            const button = byId('tab-' + t);
-            button.classList.toggle('active', t === tab);
-            button.textContent = (total < CFG.UNLOCK_STARS[t] ? '🔒 ' : '') + TIER_LABEL[t];
+        TIERS.forEach(tier => {
+            const button = byId('tab-' + tier);
+            button.classList.toggle('active', tier === tab);
+            button.textContent = (total < CFG.UNLOCK_STARS[tier] ? '🔒 ' : '') + t(tier);
         });
         const missing = CFG.UNLOCK_STARS[tab] - total;
         const locked = missing > 0;
         const note = byId('library-lock');
         note.hidden = !locked;
-        note.textContent = `🔒 Earn ${missing} more ★ to unlock ${TIER_LABEL[tab]} sets`;
+        note.textContent = t('locked', { n: missing, tier: t(tab) });
 
         const grid = byId('library-grid');
         grid.innerHTML = '';
@@ -183,8 +208,8 @@ const UI = (() => {
             card.disabled = locked;
             card.innerHTML =
                 `<span class="bp-icon">${scheme.icon}</span>` +
-                `<span class="bp-name">${scheme.name}</span>` +
-                `<span class="bp-count">${Pieces.countFor(scheme)} pieces</span>` +
+                `<span class="bp-name">${t(scheme.id)}</span>` +
+                `<span class="bp-count">${t('count', { n: Pieces.countFor(scheme) })}</span>` +
                 `<span class="bp-stars">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span>`;
             card.addEventListener('click', () => {
                 toggleLibrary(false);
@@ -197,13 +222,15 @@ const UI = (() => {
     // ---- Cover card ----
 
     function showCover(scheme, pieceCount) {
+        cover = { scheme, count: pieceCount };
         byId('cover-icon').textContent = scheme.icon;
-        byId('cover-name').textContent = scheme.name;
-        byId('cover-count').textContent = pieceCount + ' pieces';
+        byId('cover-name').textContent = t(scheme.id);
+        byId('cover-count').textContent = t('count', { n: pieceCount });
         byId('cover').hidden = false;
     }
 
     function hideCover() {
+        cover = null;
         byId('cover').hidden = true;
     }
 
@@ -211,25 +238,29 @@ const UI = (() => {
 
     function showResults(result) {
         lastResult = result;
-        byId('res-title').textContent = result.name + ' complete!';
+        renderResultText(result);
         const stars = byId('res-stars').children;
         for (let i = 0; i < stars.length; i++) {
             stars[i].classList.remove('on');
             if (i < result.stars) setTimeout(() => stars[i].classList.add('on'), 250 + i * 260);
         }
-        const row = (ok, text, detail) =>
-            `<li class="${ok ? 'ok' : ''}"><b>${ok ? '★' : '☆'}</b><span>${text}</span><em>${detail}</em></li>`;
-        const missText = result.misses === 1 ? '1 miss' : result.misses + ' misses';
-        byId('res-list').innerHTML =
-            row(true, 'Set built', '') +
-            row(result.clean, `No hints, at most ${CFG.MAX_MISSES_FOR_STAR} misses`,
-                missText + (result.hintUsed ? ', hint used' : '')) +
-            row(result.fast, `Under ${Booklet.formatTime(result.par)}`, Booklet.formatTime(result.time));
-        const unlock = byId('res-unlock');
-        unlock.hidden = !result.unlocked;
-        if (result.unlocked) unlock.textContent = `🔓 ${TIER_LABEL[result.unlocked]} sets unlocked!`;
         byId('results').hidden = false;
         updateStars();
+    }
+
+    function renderResultText(result) {
+        byId('res-title').textContent = t('complete', { name: t(result.id) });
+        const row = (ok, text, detail) =>
+            `<li class="${ok ? 'ok' : ''}"><b>${ok ? '★' : '☆'}</b><span>${text}</span><em>${detail}</em></li>`;
+        const missText = t('misses', { n: result.misses });
+        byId('res-list').innerHTML =
+            row(true, t('built'), '') +
+            row(result.clean, t('clean', { n: CFG.MAX_MISSES_FOR_STAR }),
+                result.hintUsed ? t('hintUsed', { misses: missText }) : missText) +
+            row(result.fast, t('fast', { time: Booklet.formatTime(result.par) }), Booklet.formatTime(result.time));
+        const unlock = byId('res-unlock');
+        unlock.hidden = !result.unlocked;
+        if (result.unlocked) unlock.textContent = t('unlocked', { tier: t(result.unlocked) });
     }
 
     function hideResults() {

@@ -274,10 +274,23 @@ body[data-mode="puzzle"] #controls { display: none; }
 
 /* ---------- Narrow screens: the tray becomes a strip along the bottom ---------- */
 
-@media (max-width: 420px) {
+@media (max-width: 900px) {
+    .top-actions .ui-btn { padding-inline: 8px; }
+    .top-actions .btn-text { display: none; }
+}
+
+@media (max-width: 520px) {
     .top-bar .title { display: none; }
     .top-bar .top-actions { width: 100%; justify-content: space-between; }
     #builds { padding: 14px; }
+    #cover { gap: 6px; padding: 8px; width: calc(100% - 16px); justify-content: center; }
+    .cover-name { font-size: 13px; }
+    #cover .chip-btn { padding-inline: 6px; }
+}
+
+@media (max-width: 380px) {
+    .library-text { display: none; }
+    .top-actions .ui-btn { padding-inline: 6px; }
 }
 
 @media (max-width: 760px) {

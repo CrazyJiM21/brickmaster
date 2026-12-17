@@ -29,7 +29,7 @@ const SCHEMES = (() => {
     return {
         easy: [
             // Feet, body, a short back, then the head locked on by the top brick.
-            { id: 'e2-duck', icon: '🦆', name: 'Duck', colors: { o: ORANGE, y: YELLOW }, layers: [
+            { id: 'e2-duck', icon: '🦆', colors: { o: ORANGE, y: YELLOW }, layers: [
                 ['.ooo.',
                  '.ooo.'],
                 ['yyyy.',
@@ -42,7 +42,7 @@ const SCHEMES = (() => {
                  '..yy.']
             ]},
             // Two deck bricks overhang the hull; the mast and the sail stand on the deck.
-            { id: 'e2-sailboat', icon: '⛵', name: 'Sailboat',
+            { id: 'e2-sailboat', icon: '⛵',
               colors: { r: RED, d: TAN, D: TAN, m: BROWN, s: WHITE, f: YELLOW }, layers: [
                 ['.rrrr.',
                  '.rrrr.'],
@@ -58,7 +58,7 @@ const SCHEMES = (() => {
                  '......']
             ]},
             // The crown is two layers of 2x4 laid crosswise, so they lock each other.
-            { id: 'e2-apple-tree', icon: '🍎', name: 'Apple Tree',
+            { id: 'e2-apple-tree', icon: '🍎',
               colors: { t: BROWN, a: GREEN, A: GREEN, l: LIME, L: LIME, g: FOREST, r: RED }, layers: [
                 ['....',
                  '.tt.',
@@ -86,7 +86,7 @@ const SCHEMES = (() => {
                  '...r']
             ]},
             // A one-stud-thick wall; the seams of every row are shifted against the row below.
-            { id: 'e2-heart', icon: '💖', name: 'Heart', colors: { r: RED, R: RED }, layers: [
+            { id: 'e2-heart', icon: '💖', colors: { r: RED, R: RED }, layers: [
                 ['...r...'],
                 ['..RRR..'],
                 ['.rrRRR.'],
@@ -94,7 +94,7 @@ const SCHEMES = (() => {
                 ['rrrRRRR'],
                 ['.RR.rr.']
             ]},
-            { id: 'm2-lighthouse', icon: '🗼', name: 'Lighthouse',
+            { id: 'm2-lighthouse', icon: '🗼',
               colors: { g: GREY, G: GREY, o: SILVER, r: RED, w: WHITE, k: DARK, K: DARK, y: YELLOW }, layers: [
                 ['gggg',
                  'gggg',
@@ -134,7 +134,7 @@ const SCHEMES = (() => {
                  '....']
             ]},
             // The frame bricks share the middle wheels; the boiler and the cab roof tie the rest.
-            { id: 'm2-train', icon: '🚂', name: 'Steam Train',
+            { id: 'm2-train', icon: '🚂',
               colors: { k: BLACK, r: RED, R: RED, b: BLUE, B: BLUE, c: CYAN, n: DARK, y: YELLOW, s: SLATE }, layers: [
                 ['kk.kk.kk',
                  'kk.kk.kk'],
@@ -150,7 +150,7 @@ const SCHEMES = (() => {
                  '......s.']
             ]},
             // Four chassis bricks rest on the axles and are locked by the long brick above them.
-            { id: 'm2-car', icon: '🚗', name: 'Car',
+            { id: 'm2-car', icon: '🚗',
               colors: { k: BLACK, r: RED, R: RED, a: RED, e: RED, E: RED, m: RED,
                         y: YELLOW, g: SILVER, c: CYAN, C: CYAN, w: CYAN, d: DARK }, layers: [
                 ['.k..k.',
@@ -176,7 +176,7 @@ const SCHEMES = (() => {
             ]},
             // Hollow walls: the corners belong to the side walls in one layer and to the
             // front and back walls in the next, like in real brickwork.
-            { id: 'm2-house', icon: '🏡', name: 'House',
+            { id: 'm2-house', icon: '🏡',
               colors: { L: SILVER, b: SILVER, S: SILVER, g: SILVER, d: BROWN,
                         h: WHITE, i: WHITE, j: WHITE, k: WHITE, m: WHITE, n: WHITE, c: CYAN, C: CYAN,
                         l: WHITE, t: WHITE, v: WHITE, f: WHITE,
@@ -214,7 +214,7 @@ const SCHEMES = (() => {
 
         medium: [
             // The arms hang from the shoulder bricks, and the hands hang from the arms.
-            { id: 'h2-robot', icon: '🤖', name: 'Robot',
+            { id: 'h2-robot', icon: '🤖',
               colors: { f: SLATE, F: SLATE, l: SILVER, L: SILVER, n: RED, p: NAVY, a: SILVER,
                         b: BLUE, c: BLUE, C: BLUE, y: YELLOW, t: BLUE, s: NAVY, S: NAVY, k: SLATE,
                         h: SILVER, e: SILVER, g: SILVER, G: SILVER, v: CYAN, x: SLATE, o: RED }, layers: [
@@ -262,7 +262,7 @@ const SCHEMES = (() => {
                  '......']
             ]},
             // The lintel spans the gate; the layer above it locks the towers to the wall.
-            { id: 'h2-castle', icon: '🏰', name: 'Castle Gate',
+            { id: 'h2-castle', icon: '🏰',
               colors: { a: GREY, b: SILVER, c: SILVER, d: SILVER, e: SILVER, l: SLATE,
                         f: SILVER, g: SILVER, y: YELLOW, t: GREY, h: GREY, H: GREY,
                         u: SILVER, m: SILVER, r: RED, p: DARK, w: YELLOW }, layers: [
@@ -291,7 +291,7 @@ const SCHEMES = (() => {
             ]},
             // The fins are long bricks that reach into the body like a pinwheel; the body
             // layers above them turn by a quarter every time.
-            { id: 'h2-rocket', icon: '🚀', name: 'Rocket',
+            { id: 'h2-rocket', icon: '🚀',
               colors: { n: RED, e: RED, s: RED, w: RED, a: DARK, b: DARK, c: DARK, d: DARK,
                         p: WHITE, q: WHITE, u: WHITE, v: WHITE, f: WHITE, g: WHITE, i: CYAN,
                         P: RED, Q: RED }, layers: [
@@ -378,7 +378,7 @@ const SCHEMES = (() => {
             ]},
             // The tail boom is two layers of bricks laid like a brick wall, anchored in the cabin.
             // The rotor blades form a pinwheel on the hub.
-            { id: 'helicopter', icon: '🚁', name: 'Helicopter',
+            { id: 'helicopter', icon: '🚁',
               colors: { sS: SLATE, rRa: RED, cCb: CYAN, d: DARK, w: WHITE, y: YELLOW }, layers: [
                 ['.............',
                  '.............',
@@ -454,7 +454,7 @@ const SCHEMES = (() => {
                  '.........d...']
             ]},
             // Both axles run through the wheels. The cab roof rests on four posts.
-            { id: 'tractor', icon: '🚜', name: 'Tractor',
+            { id: 'tractor', icon: '🚜',
               colors: { kK: BLACK, gGa: GREEN, yYb: YELLOW, r: RED, d: DARK, s: SILVER }, layers: [
                 ['.kk....kk.',
                  '.......kk.',
@@ -500,7 +500,7 @@ const SCHEMES = (() => {
                  '..........']
             ]},
             // The cap is wider than the stem: every ring of it hangs on the ring above.
-            { id: 'mushroom', icon: '🍄', name: 'Mushroom',
+            { id: 'mushroom', icon: '🍄',
               colors: { wW: WHITE, rRa: RED }, layers: [
                 ['........',
                  '........',
@@ -576,7 +576,7 @@ const SCHEMES = (() => {
                  '........']
             ]},
             // The floor bricks reach from axle to axle; the window posts carry the roof.
-            { id: 'school-bus', icon: '🚌', name: 'School Bus',
+            { id: 'school-bus', icon: '🚌',
               colors: { k: BLACK, yYa: YELLOW, c: CYAN, w: WHITE, r: RED, dD: DARK }, layers: [
                 ['.kk.....kk..',
                  '.kk.....kk..',
@@ -604,7 +604,7 @@ const SCHEMES = (() => {
                  'YYYYyyyyYYYY']
             ]},
             // The hull is three layers of long bricks with shifted seams; the cabins stand on the deck.
-            { id: 'steamship', icon: '🚢', name: 'Steamship',
+            { id: 'steamship', icon: '🚢',
               colors: { rRe: RED, nNaf: NAVY, tTbd: TAN, wW: WHITE, c: CYAN, k: BLACK, o: ORANGE, s: SILVER }, layers: [
                 ['...............',
                  '.RRreeeerreeee.',
@@ -654,7 +654,7 @@ const SCHEMES = (() => {
         hard: [
             // The wings are two layers of bricks: the lower ones are anchored under the cabin,
             // the upper ones carry the wing tips. The engines hang under the wings.
-            { id: 'airliner', icon: '✈️', name: 'Airliner',
+            { id: 'airliner', icon: '✈️',
               colors: { wWad: WHITE, nNef: BLUE, c: CYAN, kK: DARK, g: SILVER, b: BLACK, r: RED }, layers: [
                 ['....................',
                  '....................',
@@ -810,7 +810,7 @@ const SCHEMES = (() => {
                  '....................']
             ]},
             // Fourteen columns carry a ring of beams; the roof bricks lie across it from side to side.
-            { id: 'greek-temple', icon: '🏛️', name: 'Greek Temple',
+            { id: 'greek-temple', icon: '🏛️',
               colors: { sSab: SILVER, wW: WHITE, tTe: TAN, k: DARK, rRcd: RED, y: YELLOW }, layers: [
                 ['ssaaaSSSSss',
                  'ssaaaSSSSss',
@@ -931,7 +931,7 @@ const SCHEMES = (() => {
                  '...........']
             ]},
             // Each sail hangs from a yard: the brick that lies across the top of its mast.
-            { id: 'pirate-ship', icon: '🏴‍☠️', name: 'Pirate Ship',
+            { id: 'pirate-ship', icon: '🏴‍☠️',
               colors: { bBac: BROWN, yY: YELLOW, tTd: TAN, wW: WHITE, k: BLACK }, layers: [
                 ['bbbbaaaaccccaaa..',
                  'bbbbBBbbbbBBBbbB.',
@@ -1006,7 +1006,7 @@ const SCHEMES = (() => {
             ]},
             // Hollow walls laid like brickwork. The roof bricks reach from wall to wall,
             // and the bell tower is tied into the end wall of the nave.
-            { id: 'cathedral', icon: '⛪', name: 'Cathedral',
+            { id: 'cathedral', icon: '⛪',
               colors: { wWd: WHITE, c: CYAN, rRa: RED, b: BROWN, k: DARK, sS: SLATE, y: YELLOW }, layers: [
                 ['wwwWWWdddd....',
                  'W........wwWWW',
@@ -1095,7 +1095,7 @@ const SCHEMES = (() => {
             ]},
             // Walls and towers are one piece of masonry: bricks run from a wall into a tower,
             // and the keep is built into the back wall.
-            { id: 'fortress', icon: '🏰', name: 'Fortress',
+            { id: 'fortress', icon: '🏰',
               colors: { sSa: SILVER, gG: GREY, d: DARK, rR: RED, k: BLACK, y: YELLOW }, layers: [
                 ['Sss.aaaa.SSS',
                  'SssSSSSssssa',

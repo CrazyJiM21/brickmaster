@@ -5,11 +5,11 @@
     <!-- viewport-fit=cover: the page gets the whole screen and keeps clear of the status bar, the
          notch and the home indicator itself, through the --safe-* variables in style.css. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Brick Master 3D - Puzzle Build</title>
+    <title data-text="page"></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="brickmaster2/css/style.css?v=93f50ca2">
+    <link rel="stylesheet" href="brickmaster2/css/style.css?v=3ed67e67">
 </head>
 <body data-mode="free">
 
@@ -20,12 +20,13 @@
         <header class="top-bar ui-block" id="top-bar">
             <div class="title">Brick<span>Master</span></div>
             <div class="top-actions">
-                <div class="star-total" title="Stars earned">★ <b id="star-total">0</b></div>
-                <button class="ui-btn" id="sound-btn" title="Sound on">🔊</button>
-                <button class="ui-btn" id="theme-btn"><span id="theme-icon">☀️</span><span class="btn-text" id="theme-text">Light</span></button>
-                <button class="ui-btn" id="builds-btn" title="Мои сборки" aria-label="Мои сборки">📁<span class="btn-text">Мои сборки</span></button>
-                <button class="ui-btn accent" id="library-btn">📖 Library</button>
-                <button class="ui-btn danger" id="reset-btn" title="Clear the free build">🗑<span class="btn-text">Reset</span></button>
+                <div class="star-total" data-title="stars">★ <b id="star-total">0</b></div>
+                <button class="ui-btn" id="language-btn" data-text="language" data-title="switchLanguage" data-aria-label="switchLanguage"></button>
+                <button class="ui-btn" id="sound-btn">🔊</button>
+                <button class="ui-btn" id="theme-btn"><span id="theme-icon">☀️</span><span class="btn-text" id="theme-text"></span></button>
+                <button class="ui-btn" id="builds-btn" data-title="builds" data-aria-label="builds">📁<span class="btn-text" data-text="builds"></span></button>
+                <button class="ui-btn accent" id="library-btn" data-aria-label="library" data-title="library">📖<span class="library-text" data-text="library"></span></button>
+                <button class="ui-btn danger" id="reset-btn" data-title="clear">🗑<span class="btn-text" data-text="reset"></span></button>
             </div>
         </header>
 
@@ -36,39 +37,39 @@
                 <span class="bk-time" id="bk-time">0:00</span>
             </div>
             <div class="bk-nav">
-                <button class="bk-arrow" id="bk-prev" aria-label="Previous step">◀</button>
-                <span class="bk-step" id="bk-step">Step 1 / 1</span>
-                <button class="bk-arrow" id="bk-next" aria-label="Next step">▶</button>
+                <button class="bk-arrow" id="bk-prev" data-aria-label="previous">◀</button>
+                <span class="bk-step" id="bk-step"></span>
+                <button class="bk-arrow" id="bk-next" data-aria-label="next">▶</button>
             </div>
             <div class="progress-track"><div class="progress-fill" id="bk-progress"></div></div>
-            <div class="bk-picture" id="bk-picture" title="Click to enlarge"></div>
-            <div class="bk-label">Pieces for this step</div>
+            <div class="bk-picture" id="bk-picture" data-title="enlarge"></div>
+            <div class="bk-label" data-text="stepParts"></div>
             <div class="bk-parts" id="bk-parts"></div>
             <div class="bk-msg" id="bk-msg"></div>
             <div class="bk-foot">
-                <span id="bk-count">0 / 0 pieces</span>
-                <span id="bk-misses">0 misses</span>
+                <span id="bk-count"></span>
+                <span id="bk-misses"></span>
             </div>
             <div class="bk-actions">
-                <button class="chip-btn" id="bk-hint" title="Shows where the pieces go. Costs the second star.">💡<span class="btn-text"> Hint</span></button>
-                <button class="chip-btn danger" id="bk-exit" title="Leave this set">✕<span class="btn-text"> Exit</span></button>
+                <button class="chip-btn" id="bk-hint" data-title="hintInfo">💡<span class="btn-text" data-text="hint"></span></button>
+                <button class="chip-btn danger" id="bk-exit" data-title="leave">✕<span class="btn-text" data-text="exit"></span></button>
             </div>
         </section>
 
         <!-- Free-build controls (freebuild.js) -->
         <section id="controls" class="panel ui-block">
             <div class="tool-row">
-                <button id="tool-build" class="mode-btn is-build">🔨 Build</button>
-                <button id="tool-delete" class="mode-btn">❌ Delete</button>
+                <button id="tool-build" class="mode-btn is-build" data-text="build"></button>
+                <button id="tool-delete" class="mode-btn" data-text="delete"></button>
             </div>
             <div class="color-grid" id="palette"></div>
         </section>
 
         <!-- The tray: this element is only the frame, the pieces are drawn on the canvas (tray.js) -->
         <aside id="tray" class="ui-block">
-            <div class="tray-label"><span id="tray-title">Pieces</span><span id="tray-count"></span></div>
+            <div class="tray-label"><span id="tray-title"></span><span id="tray-count"></span></div>
             <div class="tray-bar" id="tray-bar" hidden></div>
-            <button class="chip-btn" id="rotate-btn" title="Turn the pieces a quarter (R)">⟳ Rotate</button>
+            <button class="chip-btn" id="rotate-btn" data-title="rotateInfo" data-text="rotate"></button>
         </aside>
 
         <!-- Shown while the finished model spins before a puzzle starts -->
@@ -78,8 +79,8 @@
                 <div class="cover-name" id="cover-name"></div>
                 <div class="cover-count" id="cover-count"></div>
             </div>
-            <button class="chip-btn accent" id="cover-start">Start ▶</button>
-            <button class="chip-btn" id="cover-cancel" aria-label="Cancel">✕</button>
+            <button class="chip-btn accent" id="cover-start" data-text="start"></button>
+            <button class="chip-btn" id="cover-cancel" data-aria-label="cancel">✕</button>
         </section>
 
         <!-- Results card -->
@@ -89,26 +90,26 @@
             <ul class="res-list" id="res-list"></ul>
             <div class="res-unlock" id="res-unlock" hidden></div>
             <div class="res-actions">
-                <button class="chip-btn" id="res-replay">↻ Replay</button>
-                <button class="chip-btn accent" id="res-library">📖 Next set</button>
-                <button class="chip-btn" id="res-free">Вернуться к сборке</button>
-                <button class="chip-btn accent" id="res-copy">Редактировать копию</button>
+                <button class="chip-btn" id="res-replay" data-text="replay"></button>
+                <button class="chip-btn accent" id="res-library" data-text="nextSet"></button>
+                <button class="chip-btn" id="res-free" data-text="returnBuild"></button>
+                <button class="chip-btn accent" id="res-copy" data-text="editCopy"></button>
             </div>
         </section>
     </div>
 
-    <dialog id="builds" class="library" aria-labelledby="builds-title" lang="ru">
+    <dialog id="builds" class="library" aria-labelledby="builds-title">
         <div class="library-head">
-            <h2 class="menu-title" id="builds-title">Мои сборки</h2>
-            <button id="builds-close" class="menu-close" aria-label="Закрыть">✕</button>
+            <h2 class="menu-title" id="builds-title" data-text="builds"></h2>
+            <button id="builds-close" class="menu-close" data-aria-label="close">✕</button>
         </div>
-        <button id="build-new" class="chip-btn accent">＋ Новая сборка</button>
+        <button id="build-new" class="chip-btn accent" data-text="newBuild"></button>
         <div id="build-list"></div>
         <template id="build-row">
             <div class="build-row">
                 <div class="build-info"><strong></strong><small></small></div>
-                <button class="chip-btn build-open">Открыть</button>
-                <button class="chip-btn build-rename" title="Переименовать" aria-label="Переименовать">✎</button>
+                <button class="chip-btn build-open" data-text="open"></button>
+                <button class="chip-btn build-rename" data-title="rename" data-aria-label="rename">✎</button>
             </div>
         </template>
     </dialog>
@@ -117,13 +118,13 @@
     <div id="library-backdrop" class="library-backdrop" hidden></div>
     <section id="library" class="library" hidden>
         <div class="library-head">
-            <h2 class="menu-title">Engineering Library</h2>
-            <button id="library-close" class="menu-close" aria-label="Close">✕</button>
+            <h2 class="menu-title" data-text="libraryTitle"></h2>
+            <button id="library-close" class="menu-close" data-aria-label="close">✕</button>
         </div>
         <div class="library-tabs">
-            <button class="tab-btn active" id="tab-easy">Easy</button>
-            <button class="tab-btn" id="tab-medium">Medium</button>
-            <button class="tab-btn" id="tab-hard">Hard</button>
+            <button class="tab-btn active" id="tab-easy"></button>
+            <button class="tab-btn" id="tab-medium"></button>
+            <button class="tab-btn" id="tab-hard"></button>
         </div>
         <div class="library-lock" id="library-lock" hidden></div>
         <div class="blueprint-grid" id="library-grid"></div>
@@ -137,20 +138,23 @@
          The ?v= marks (here and on the stylesheet) are hashes of the files: a changed file gets a
          new address and is not taken from the browser cache. They are set on every commit by
          tools/stamp-version.js, never by hand. -->
+    <script src="brickmaster2/lang/en.js?v=06b3be06"></script>
+    <script src="brickmaster2/lang/ru.js?v=763c9f81"></script>
+    <script src="brickmaster2/js/i18n.js?v=152be23f"></script>
     <script src="brickmaster2/js/config.js?v=e6df7e97"></script>
-    <script src="brickmaster2/js/schemes.js?v=08902bd0"></script>
+    <script src="brickmaster2/js/schemes.js?v=4a2fbbe7"></script>
     <script src="brickmaster2/js/tween.js?v=ea6eca54"></script>
     <script src="brickmaster2/js/sfx.js?v=9c9abc4d"></script>
-    <script src="brickmaster2/js/store.js?v=a1f3444e"></script>
-    <script src="brickmaster2/js/pieces.js?v=e5a3a77b"></script>
+    <script src="brickmaster2/js/store.js?v=0c9a301b"></script>
+    <script src="brickmaster2/js/pieces.js?v=954a928b"></script>
     <script src="brickmaster2/js/stage.js?v=84a9db03"></script>
     <script src="brickmaster2/js/fx.js?v=d0326a8e"></script>
-    <script src="brickmaster2/js/tray.js?v=c0a4fbb5"></script>
-    <script src="brickmaster2/js/booklet.js?v=21ca40bc"></script>
+    <script src="brickmaster2/js/tray.js?v=703b8551"></script>
+    <script src="brickmaster2/js/booklet.js?v=c1b9b454"></script>
     <script src="brickmaster2/js/drag.js?v=0cac8fd0"></script>
-    <script src="brickmaster2/js/puzzle.js?v=1a88ec30"></script>
-    <script src="brickmaster2/js/freebuild.js?v=7f87c3e9"></script>
-    <script src="brickmaster2/js/ui.js?v=3ec0139a"></script>
+    <script src="brickmaster2/js/puzzle.js?v=92dec77e"></script>
+    <script src="brickmaster2/js/freebuild.js?v=9c42393b"></script>
+    <script src="brickmaster2/js/ui.js?v=a95d419c"></script>
     <script src="brickmaster2/js/main.js?v=82bedbbf"></script>
 </body>
 </html>

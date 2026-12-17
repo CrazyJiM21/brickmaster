@@ -354,8 +354,8 @@ const Tray = (() => {
 
     function updateLabel() {
         if (!titleEl) return;
-        titleEl.textContent = mode === 'free' ? 'All shapes' : 'Pieces';
-        countEl.textContent = mode === 'puzzle' ? items.length + ' left' : '';
+        titleEl.textContent = I18n.t(mode === 'free' ? 'shapes' : 'pieces');
+        countEl.textContent = mode === 'puzzle' ? I18n.t('left', { n: items.length }) : '';
     }
 
     // ---- Taking pieces out and putting them back (used by Drag) ----
@@ -564,7 +564,7 @@ const Tray = (() => {
     }
 
     return {
-        init, layout, viewInsets, cellPx, setTheme, render,
+        init, layout, updateLabel, viewInsets, cellPx, setTheme, render,
         clear, fillPuzzle, fillFree, recolor, setFreeRot,
         take, putBack, consume, slotScreen, slots, contains
     };

@@ -80,7 +80,6 @@ const Booklet = (() => {
         s = session;
         el.hidden = false;
         el.classList.remove('big');
-        dom.name.textContent = s.scheme.icon + ' ' + s.scheme.name;
         dom.hint.hidden = CFG.SCENE_OUTLINES[s.tier];
         dom.msg.textContent = '';
         fitDistance();
@@ -128,13 +127,15 @@ const Booklet = (() => {
     // Called after every placed piece or miss.
     function refresh() {
         if (!s) return;
+        dom.name.textContent = s.scheme.icon + ' ' + I18n.t(s.scheme.id);
+        if (dom.msg.textContent) dom.msg.textContent = I18n.t(dom.msg.dataset.key);
         const past = viewIdx < s.stepIdx;
-        dom.step.textContent = `Step ${viewIdx + 1} / ${s.steps.length}` + (past ? ' ✓' : '');
+        dom.step.textContent = I18n.t('step', { n: viewIdx + 1, total: s.steps.length }) + (past ? ' ✓' : '');
         dom.prev.disabled = viewIdx === 0;
         dom.next.disabled = !past;
         dom.progress.style.width = (s.placedCount / s.pieces.length * 100) + '%';
-        dom.count.textContent = `${s.placedCount} / ${s.pieces.length} pieces`;
-        dom.misses.textContent = s.misses === 1 ? '1 miss' : s.misses + ' misses';
+        dom.count.textContent = I18n.t('progress', { n: s.placedCount, total: s.pieces.length });
+        dom.misses.textContent = I18n.t('misses', { n: s.misses });
         renderParts();
         resize();
     }
@@ -206,7 +207,7 @@ const Booklet = (() => {
             const complete = g.done === g.total;
             part.className = 'part' + (complete ? ' done' : '');
             const status = complete ? '<span class="part-check">✓</span>'
-                : g.done ? `<span class="part-left">${g.total - g.done} left</span>` : '';
+                : g.done ? `<span class="part-left">${I18n.t('left', { n: g.total - g.done })}</span>` : '';
             part.innerHTML =
                 `<img src="${image.url}" width="${size}" height="${size}" alt="${g.shape}">` +
                 `<span class="part-count">${g.total}×</span>${status}`;
@@ -238,8 +239,9 @@ const Booklet = (() => {
     }
 
     // A short note under the parts box, e.g. after a miss.
-    function say(text) {
-        dom.msg.textContent = text;
+    function say(key) {
+        dom.msg.dataset.key = key;
+        dom.msg.textContent = I18n.t(key);
         clearTimeout(messageTimer);
         messageTimer = setTimeout(() => { dom.msg.textContent = ''; }, 2400);
     }

@@ -80,7 +80,7 @@ const FreeBuild = (() => {
 
     function reset() {
         if (!active || !Stage.pieces().length) return;
-        if (!confirm('Очистить сборку «' + Store.activeBuild().name + '»?')) return;
+        if (!confirm(I18n.t('clearConfirm', { name: I18n.buildName(Store.activeBuild()) }))) return;
         Stage.clear();
         save();
     }

@@ -2,11 +2,11 @@
  * Store: everything that survives a page reload, kept under one localStorage key.
  *   stars    { setId: 1..3 }         best star count per set
  *   best     { setId: { time, misses } }
- *   builds   [{ id, name, pieces }]   activeBuildId selects the current draft
- *   settings { dark, sound }
+ *   builds   [{ id, name, sourceId, pieces }]   activeBuildId selects the current draft
+ *   settings { dark, sound, language }
  */
 const Store = (() => {
-    const data = { stars: {}, best: {}, builds: [], activeBuildId: null, settings: { dark: true, sound: true } };
+    const data = { stars: {}, best: {}, builds: [], activeBuildId: null, settings: { dark: true, sound: true, language: 'en' } };
 
     function validPieces(pieces) {
         return Array.isArray(pieces) ? pieces.filter(p => p && SHAPES[p.shape]) : [];
@@ -19,7 +19,7 @@ const Store = (() => {
         } catch (err) {
             console.warn('BrickMaster: could not read the save, starting fresh', err);
             // Keep the unreadable save intact until the player makes a change.
-            data.builds = [{ id: 1, name: 'Сборка 1', pieces: [] }];
+            data.builds = [{ id: 1, name: null, pieces: [] }];
             data.activeBuildId = 1;
             return;
         }
@@ -30,7 +30,7 @@ const Store = (() => {
         // A builds array supersedes sandbox, even if both keys are present.
         const migrated = Array.isArray(saved.builds);
         data.builds = migrated ? saved.builds.filter(b => b && Number.isSafeInteger(b.id)).map(b => ({
-            id: b.id, name: b.name || 'Сборка ' + b.id, pieces: validPieces(b.pieces)
+            id: b.id, name: b.name || null, sourceId: b.sourceId, pieces: validPieces(b.pieces)
         })) : [];
         if (!data.builds.length) {
             createBuild(null, migrated ? [] : validPieces(saved.sandbox));
@@ -49,9 +49,9 @@ const Store = (() => {
         save();
     }
 
-    function createBuild(name, pieces = []) {
+    function createBuild(sourceId = null, pieces = []) {
         const id = data.builds.reduce((max, b) => Math.max(max, b.id), 0) + 1;
-        data.builds.push({ id, name: name || 'Сборка ' + id, pieces });
+        data.builds.push({ id, name: null, sourceId, pieces });
         openBuild(id);
     }
 
