@@ -1,0 +1,70 @@
+{
+  "id": "fire-truck",
+  "name": {
+    "en": "Fire Truck",
+    "ru": "Пожарная машина"
+  },
+  "icon": "🚒",
+  "order": 90,
+  "tier": "medium",
+  "colors": {
+    "a": "#111827",
+    "b": "#374151",
+    "c": "#374151",
+    "d": "#dc2626",
+    "e": "#dc2626",
+    "f": "#9ca3af",
+    "g": "#dc2626",
+    "h": "#fbbf24",
+    "i": "#dc2626",
+    "j": "#06b6d4",
+    "k": "#06b6d4",
+    "l": "#2563eb",
+    "m": "#ffffff",
+    "n": "#ffffff"
+  },
+  "layers": [
+    [
+      ".aa.aa..aa",
+      "..........",
+      "..........",
+      ".aa.aa..aa"
+    ],
+    [
+      "bbccbbccbb",
+      "bbccbbccbb",
+      "bbccbbccbb",
+      "bbccbbccbb"
+    ],
+    [
+      "dddeeeeddd",
+      "dddeeeeddd",
+      "eeeddddeee",
+      "eeeddddeee"
+    ],
+    [
+      "effffggggh",
+      "ggggiiiaaf",
+      "ggggiiiaaf",
+      "dffffggggh"
+    ],
+    [
+      "iiddeedjjk",
+      "iiddeed..k",
+      "iiddeed..k",
+      "iiddeedjjk"
+    ],
+    [
+      "f.f.f.eeee",
+      "f.f.f.eeee",
+      "f.f.f.gggg",
+      "f.f.f.gggg"
+    ],
+    [
+      "mmmmnn.l..",
+      ".......m..",
+      ".......m..",
+      "mmmmnn.l.."
+    ]
+  ]
+}

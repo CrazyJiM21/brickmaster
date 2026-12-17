@@ -79,5 +79,8 @@ const LANG_RU = {
     "m2-car": "Машина",
     "school-bus": "Школьный автобус",
     "m2-house": "Дом",
-    "steamship": "Пароход"
+    "steamship": "Пароход",
+    "excavator": "Экскаватор",
+    "fire-truck": "Пожарная машина",
+    "tower-crane": "Башенный кран"
 };

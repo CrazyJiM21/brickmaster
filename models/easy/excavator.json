@@ -1,0 +1,60 @@
+{
+  "id": "excavator",
+  "name": {
+    "en": "Excavator",
+    "ru": "Экскаватор"
+  },
+  "icon": "🚜",
+  "order": 90,
+  "tier": "easy",
+  "colors": {
+    "a": "#111827",
+    "b": "#111827",
+    "c": "#fbbf24",
+    "d": "#fbbf24",
+    "e": "#fbbf24",
+    "f": "#fbbf24",
+    "g": "#374151",
+    "h": "#06b6d4",
+    "i": "#f59e0b",
+    "j": "#374151"
+  },
+  "layers": [
+    [
+      "aaabbb....",
+      "..........",
+      "..........",
+      "aaabbb...."
+    ],
+    [
+      "ccddcc....",
+      "ccddcc.baa",
+      "ccddcc.baa",
+      "ccddcc...."
+    ],
+    [
+      "eee.......",
+      "eeeggg.jjg",
+      "fffggg.jjg",
+      "fff......."
+    ],
+    [
+      "ahh.......",
+      "ahh.cc...c",
+      "ahh.cc...c",
+      "ahh......."
+    ],
+    [
+      "ccc.......",
+      "ccc..dd.ii",
+      "ddd..dd.ii",
+      "ddd......."
+    ],
+    [
+      "..........",
+      "......ccc.",
+      "......ccc.",
+      ".........."
+    ]
+  ]
+}

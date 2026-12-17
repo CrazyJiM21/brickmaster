@@ -79,5 +79,8 @@ const LANG_EN = {
     "m2-car": "Car",
     "school-bus": "School Bus",
     "m2-house": "House",
-    "steamship": "Steamship"
+    "steamship": "Steamship",
+    "excavator": "Excavator",
+    "fire-truck": "Fire Truck",
+    "tower-crane": "Tower Crane"
 };
