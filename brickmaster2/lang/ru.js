@@ -82,5 +82,6 @@ const LANG_RU = {
     "steamship": "Пароход",
     "excavator": "Экскаватор",
     "fire-truck": "Пожарная машина",
-    "tower-crane": "Башенный кран"
+    "tower-crane": "Башенный кран",
+    "space-station": "Космическая станция"
 };

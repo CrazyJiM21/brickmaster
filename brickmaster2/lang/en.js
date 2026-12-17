@@ -82,5 +82,6 @@ const LANG_EN = {
     "steamship": "Steamship",
     "excavator": "Excavator",
     "fire-truck": "Fire Truck",
-    "tower-crane": "Tower Crane"
+    "tower-crane": "Tower Crane",
+    "space-station": "Space Station"
 };
