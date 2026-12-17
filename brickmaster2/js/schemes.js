@@ -58,7 +58,7 @@ const SCHEMES = (() => {
                  '......']
             ]},
             // The crown is two layers of 2x4 laid crosswise, so they lock each other.
-            { id: 'e2-apple-tree', icon: '🍎',
+            { id: 'e2-apple-tree', icon: '🌳',
               colors: { t: BROWN, a: GREEN, A: GREEN, l: LIME, L: LIME, g: FOREST, r: RED }, layers: [
                 ['....',
                  '.tt.',
