@@ -1,0 +1,89 @@
+{
+  "id": "penguin",
+  "tier": "medium",
+  "order": 130,
+  "name": {
+    "en": "Polar Penguin",
+    "ru": "Полярный пингвин"
+  },
+  "icon": "🐧",
+  "colors": {
+    "oO": "#f97316",
+    "bB": "#111827",
+    "wW": "#ffffff",
+    "sST": "#06b6d4",
+    "k": "#000000"
+  },
+  "layers": [
+    [
+      "......",
+      "......",
+      ".ooOO.",
+      ".ooOO.",
+      ".ooOO."
+    ],
+    [
+      ".bbbb.",
+      ".bbbb.",
+      ".wwww.",
+      ".wwww.",
+      "......"
+    ],
+    [
+      ".bBBb.",
+      ".bBBb.",
+      ".bWWb.",
+      ".bWWb.",
+      "......"
+    ],
+    [
+      ".bBBb.",
+      ".bBBb.",
+      "BbwwbB",
+      "BbwwbB",
+      "......"
+    ],
+    [
+      ".bBBb.",
+      ".bBBb.",
+      "BbwwbB",
+      "BbwwbB",
+      "......"
+    ],
+    [
+      ".bBBb.",
+      ".bBBb.",
+      "BbwwbB",
+      "BbwwbB",
+      "......"
+    ],
+    [
+      ".TTTT.",
+      ".TTTT.",
+      "SSssSS",
+      "SSssSS",
+      "......"
+    ],
+    [
+      ".bbbb.",
+      ".bbbb.",
+      ".wwww.",
+      ".WooW.",
+      "..oo.."
+    ],
+    [
+      ".bbbb.",
+      ".bbbb.",
+      ".wwww.",
+      ".kWWk.",
+      "......"
+    ],
+    [
+      ".bbbb.",
+      ".bbbb.",
+      ".BBBB.",
+      ".BBBB.",
+      "......"
+    ]
+  ]
+}

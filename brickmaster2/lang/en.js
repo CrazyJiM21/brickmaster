@@ -87,5 +87,8 @@ const LANG_EN = {
     "space-station": "Space Station",
     "red-panda": "Red Panda",
     "arcade-machine": "Arcade Machine",
-    "watermill": "Watermill"
+    "watermill": "Watermill",
+    "blooming-cactus": "Blooming Cactus",
+    "penguin": "Polar Penguin",
+    "pagoda": "Golden Pagoda"
 };

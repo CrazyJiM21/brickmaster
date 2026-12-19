@@ -87,5 +87,8 @@ const LANG_RU = {
     "space-station": "Космическая станция",
     "red-panda": "Красная панда",
     "arcade-machine": "Аркадный автомат",
-    "watermill": "Водяная мельница"
+    "watermill": "Водяная мельница",
+    "blooming-cactus": "Цветущий кактус",
+    "penguin": "Полярный пингвин",
+    "pagoda": "Золотая пагода"
 };
