@@ -487,8 +487,9 @@ const Tray = (() => {
         stopScroll();
         const item = pick(e.clientX, e.clientY);
         const canGrab = mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab();
-        if (item && canGrab) Drag.start(item, e);
-        else startScroll(e);
+        if (!item || !canGrab) startScroll(e);
+        else if (e.pointerType === 'touch' && along > visible) startScroll(e, item);
+        else Drag.start(item, e);
     }
 
     function scrollUnits(px) {
@@ -515,12 +516,24 @@ const Tray = (() => {
         });
     }
 
-    function startScroll(e) {
+    function startScroll(e, pendingItem = null) {
         const position = ev => axis === 'z' ? ev.clientY : ev.clientX;
         let last = position(e), time = e.timeStamp, speed = 0;
         const move = ev => {
             if (ev.pointerId !== e.pointerId) return;
             const now = position(ev);
+            // Lock the gesture once the finger moves beyond normal tap jitter.
+            if (pendingItem) {
+                const towardBoard = axis === 'z' ? e.clientX - ev.clientX : e.clientY - ev.clientY;
+                const travel = Math.abs(now - last);
+                if (Math.max(travel, Math.abs(towardBoard)) < 8) return;
+                if (towardBoard > travel) {
+                    stop();
+                    Drag.start(pendingItem, ev);
+                    return;
+                }
+                pendingItem = null;
+            }
             const dt = Math.max(1, ev.timeStamp - time);
             const before = scroll;
             scroll += scrollUnits(last - now);
