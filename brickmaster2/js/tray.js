@@ -28,6 +28,7 @@ const Tray = (() => {
     let rect = { x: 0, y: 0, w: 1, h: 1 };
     let axis = 'z';
     let cross = 100, visible = 100, along = 100, scroll = 0;
+    let glide = null, wheelTarget = null, wheelTime = 0, gesture = null;
     let background = BACKGROUNDS.dark;
     let freeRot = 0;
     let fillToken = 0;                    // invalidates animations of a previous fill
@@ -254,6 +255,7 @@ const Tray = (() => {
     // ---- Filling ----
 
     function clear() {
+        stopScroll();
         fillToken++;
         items.forEach(it => group.remove(it.mesh));
         items = [];
@@ -436,6 +438,7 @@ const Tray = (() => {
     // When the part of the tray in view runs low on pieces, glides to where the most of the
     // remaining ones can be seen at once, so the player is not left staring at an empty tray.
     function reveal() {
+        if (gesture || glide || wheelTarget !== null) return;
         const at = it => (axis === 'z' ? it.home.z : it.home.x);
         const left = items.filter(it => !it.taken);
         const inView = start => left.filter(it => at(it) > start && at(it) < start + visible).length;
@@ -453,17 +456,7 @@ const Tray = (() => {
                 }
             });
         });
-        if (to === scroll) return;
-        const from = scroll;
-        const token = fillToken;
-        Tween.add({
-            duration: 450, ease: Ease.inOutCubic,
-            update: e => {
-                if (token !== fillToken) return;
-                scroll = from + (to - from) * e;
-                updateCamera();
-            }
-        });
+        glideTo(to, 450, Ease.inOutCubic);
     }
 
     // Where the item's spot is on screen, kept inside the tray even when scrolled away.
@@ -490,24 +483,68 @@ const Tray = (() => {
     function onPointerDown(e) {
         if (e.target.closest('button')) return;
         e.preventDefault();
+        if (gesture) return;
+        stopScroll();
         const item = pick(e.clientX, e.clientY);
         const canGrab = mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab();
         if (item && canGrab) Drag.start(item, e);
         else startScroll(e);
     }
 
+    function scrollUnits(px) {
+        return px / (pxPerUnit() * (axis === 'z' ? Math.cos(TILT) : 1));
+    }
+
+    function stopScroll() {
+        Tween.cancel(glide);
+        glide = wheelTarget = null;
+        if (gesture) gesture();
+    }
+
+    function glideTo(to, duration, ease = Ease.outCubic) {
+        stopScroll();
+        const from = scroll;
+        if (from === to) return;
+        glide = Tween.add({
+            duration, ease,
+            update: e => {
+                scroll = from + (to - from) * e;
+                updateCamera();
+            },
+            done: () => { glide = wheelTarget = null; }
+        });
+    }
+
     function startScroll(e) {
-        let last = axis === 'z' ? e.clientY : e.clientX;
+        const position = ev => axis === 'z' ? ev.clientY : ev.clientX;
+        let last = position(e), time = e.timeStamp, speed = 0;
         const move = ev => {
-            const now = axis === 'z' ? ev.clientY : ev.clientX;
-            scrollByPx(last - now);
+            if (ev.pointerId !== e.pointerId) return;
+            const now = position(ev);
+            const dt = Math.max(1, ev.timeStamp - time);
+            const before = scroll;
+            scroll += scrollUnits(last - now);
+            updateCamera();
+            // Filter short fluctuations in pointer speed (world units per ms).
+            if (dt > 80 || scroll === before) speed = 0;
+            speed += ((scroll - before) / dt - speed) * (1 - Math.exp(-dt / 35));
             last = now;
+            time = ev.timeStamp;
         };
-        const stop = () => {
+        const stop = ev => {
+            if (ev && ev.pointerId !== e.pointerId) return;
+            gesture = null;
             document.removeEventListener('pointermove', move);
             document.removeEventListener('pointerup', stop);
             document.removeEventListener('pointercancel', stop);
+            if (!ev || ev.type !== 'pointerup' || ev.timeStamp - time > 80) return;
+            if (Math.abs(speed) < scrollUnits(0.05)) return;
+            // Match the initial slope of outCubic to the release speed.
+            const duration = 450;
+            const distance = Math.min(Math.abs(speed) * duration / 3, visible * 1.5);
+            glideTo(scroll + Math.sign(speed) * distance, duration);
         };
+        gesture = stop;
         document.addEventListener('pointermove', move);
         document.addEventListener('pointerup', stop);
         document.addEventListener('pointercancel', stop);
@@ -515,18 +552,37 @@ const Tray = (() => {
 
     function onWheel(e) {
         e.preventDefault();
-        scrollByPx(axis === 'z' ? e.deltaY : (e.deltaX || e.deltaY));
+        if (gesture) return;
+        const unit = e.deltaMode === 1 ? scrollUnits(16) : e.deltaMode === 2 ? visible : scrollUnits(1);
+        const delta = axis === 'x' && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (!delta) return;
+        // Accumulate wheel ticks, discarding pending travel on direction changes.
+        const base = wheelTarget !== null && (wheelTarget - scroll) * delta > 0 ? wheelTarget : scroll;
+        const to = Math.max(0, Math.min(along - visible, base + delta * unit));
+        if (wheelTarget === null) {
+            stopScroll();
+            wheelTime = performance.now();
+        }
+        wheelTarget = to;
     }
 
-    function scrollByPx(px) {
-        const s = pxPerUnit();
-        scroll += axis === 'z' ? px / (s * Math.cos(TILT)) : px / s;
+    // Follow the target once per frame, even when several wheel events arrive per frame.
+    function advanceWheel() {
+        const now = performance.now();
+        wheelTarget = Math.min(wheelTarget, Math.max(0, along - visible));
+        scroll += (wheelTarget - scroll) * (1 - Math.exp(-(now - wheelTime) / 55));
+        wheelTime = now;
+        if (Math.abs(wheelTarget - scroll) < scrollUnits(0.25)) {
+            scroll = wheelTarget;
+            wheelTarget = null;
+        }
         updateCamera();
     }
 
     // ---- Resize, theme, drawing ----
 
     function layout() {
+        stopScroll();
         const previousAxis = axis, previousCross = cross;
         measure();
         const changed = previousAxis !== axis || Math.abs(previousCross - cross) > 1;
@@ -553,6 +609,7 @@ const Tray = (() => {
     }
 
     function render(renderer) {
+        if (wheelTarget !== null) advanceWheel();
         const y = Stage.view.h - rect.y - rect.h;       // WebGL counts from the bottom
         renderer.setViewport(rect.x, y, rect.w, rect.h);
         renderer.setScissor(rect.x, y, rect.w, rect.h);
