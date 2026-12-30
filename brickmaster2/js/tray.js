@@ -553,7 +553,7 @@ const Tray = (() => {
             if (!ev || ev.type !== 'pointerup' || ev.timeStamp - time > 80) return;
             if (Math.abs(speed) < scrollUnits(0.05)) return;
             // Match the initial slope of outCubic to the release speed.
-            const duration = 450;
+            const duration = 550;
             const distance = Math.min(Math.abs(speed) * duration / 3, visible * 1.5);
             glideTo(scroll + Math.sign(speed) * distance, duration);
         };
