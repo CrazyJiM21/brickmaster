@@ -1,0 +1,19 @@
+{
+  "legacy": {
+    "stars": {"e2-duck": 2},
+    "best": {"e2-duck": {"time": 21, "misses": 1}},
+    "sandbox": [{"shape": "1x1", "rot": 0, "x": 0, "y": 0, "z": 0, "c": "#ef4444"}]
+  },
+  "current": {
+    "stars": {"e2-duck": 3},
+    "best": {"e2-duck": {"time": 12, "misses": 0}},
+    "settings": {"dark": false, "sound": false, "language": "ru"},
+    "activeBuildId": 9,
+    "builds": [
+      {"id": 4, "name": "A", "sourceId": null, "pieces": []},
+      {"id": 9, "name": "Б", "sourceId": "e2-duck", "pieces": [
+        {"shape": "1x2", "rot": 1, "x": 2, "y": 0, "z": 1, "c": "#22c55e"}
+      ]}
+    ]
+  }
+}

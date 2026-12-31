@@ -1,3 +1,9 @@
+import { THREE, Pieces } from './engine.js';
+import { Stage } from './stage.js';
+import { Ease, Tween } from './tween.js';
+import { Sfx } from './sfx.js';
+import { Tray } from './tray.js';
+
 /*
  * Drag: carries one piece from the tray to the build area.
  *
@@ -8,12 +14,15 @@
  *     locks onto that spot (the white outline shows the lock);
  *   - elsewhere it simply floats under the pointer.
  */
-const Drag = (() => {
+export const Drag = (() => {
     const UP = new THREE.Vector3(0, 1, 0);
     const pointer = { x: 0, y: 0 };
     let drag = null;
 
-    function init() {
+    let puzzle, freeBuild;
+    function init(puzzleMode, freeMode) {
+        puzzle = puzzleMode;
+        freeBuild = freeMode;
         document.addEventListener('keydown', e => {
             if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) rotate();
         });
@@ -21,10 +30,10 @@ const Drag = (() => {
 
     // R turns the piece a quarter. In free build the turn is remembered for the next pieces.
     function rotate() {
-        if (Puzzle.active()) {
+        if (puzzle.active()) {
             if (drag) drag.rot ^= 1;
         } else {
-            const rot = FreeBuild.rotate();
+            const rot = freeBuild.rotate();
             if (drag) drag.rot = rot;
         }
     }
@@ -35,7 +44,7 @@ const Drag = (() => {
         if (drag) return;
         pointer.x = e.clientX;
         pointer.y = e.clientY;
-        const free = !Puzzle.active();
+        const free = !puzzle.active();
         const { quat } = Tray.take(item);
 
         const material = Pieces.material(item.color).clone();
@@ -51,7 +60,7 @@ const Drag = (() => {
         const current = {
             item, mesh, material, outline, free,
             shape: item.shape, color: item.color,
-            rot: free ? FreeBuild.rot() : 0,
+            rot: free ? freeBuild.rot() : 0,
             startQuat: quat,
             startScale: clampScale(Tray.cellPx() / Stage.cellPxAt(at)),
             progress: 0,
@@ -96,7 +105,7 @@ const Drag = (() => {
                     }
                 }
             } else {
-                d.target = Puzzle.findTarget(d.shape, d.color, Stage.ray(), d.hit);
+                d.target = puzzle.findTarget(d.shape, d.color, Stage.ray(), d.hit);
                 if (d.target) {
                     position = d.target.center;
                     rot = d.target.rot;
@@ -145,15 +154,15 @@ const Drag = (() => {
         if (!cancelled && d.target) {
             discard(d);
             Tray.consume(d.item);
-            Puzzle.place(d.target);
+            puzzle.place(d.target);
         } else if (!cancelled && d.placement) {
             discard(d);
-            FreeBuild.place(d.placement);
+            freeBuild.place(d.placement);
         } else if (d.free) {
             vanish(d);
         } else {
             // Dropped on the build area but not on a valid spot: that is a miss.
-            if (!cancelled && d.zone === 'board' && d.hit) Puzzle.miss(d.shape, d.color);
+            if (!cancelled && d.zone === 'board' && d.hit) puzzle.miss(d.shape, d.color);
             flyBack(d);
         }
     }

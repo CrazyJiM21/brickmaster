@@ -1,8 +1,15 @@
+import { PALETTE } from './data.js';
+import { I18n } from './i18n.js';
+import { Stage } from './stage.js';
+import { Store } from './store.js';
+import { Tray } from './tray.js';
+import { Sfx } from './sfx.js';
+
 /*
  * FreeBuild: the sandbox. The tray holds every shape in the chosen colour; pieces are dragged
  * onto the plate or onto other pieces. The build is saved after every change.
  */
-const FreeBuild = (() => {
+export const FreeBuild = (() => {
     const CLICK_TOLERANCE = 5;      // px the pointer may move and still count as a click
     let active = false;
     let tool = 'build';             // 'build' | 'delete'
@@ -10,7 +17,9 @@ const FreeBuild = (() => {
     let rot = 0;
     let downAt = null;
 
-    function init() {
+    let ui;
+    function init(view) {
+        ui = view;
         // Delete tool: a click (not a camera drag) on a piece removes it.
         const canvas = Stage.canvas;
         canvas.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY }; });
@@ -27,11 +36,11 @@ const FreeBuild = (() => {
 
     function enter() {
         active = true;
-        UI.setMode('free');
+        ui.setMode('free');
         Stage.clear();
         Store.activeBuild().pieces.forEach(p => Stage.addPiece(p));
         Tray.fillFree(color, rot);
-        UI.layoutView();
+        ui.layoutView();
         Stage.home();
     }
 
@@ -59,7 +68,7 @@ const FreeBuild = (() => {
 
     // Grabbing a piece from the tray always means building, so it leaves the delete tool.
     function canGrab() {
-        if (active && tool === 'delete') UI.setTool('build');
+        if (active && tool === 'delete') ui.setTool('build');
         return active;
     }
 

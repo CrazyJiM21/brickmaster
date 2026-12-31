@@ -1,7 +1,18 @@
+import { Tween } from './tween.js';
+import { Store } from './store.js';
+import { Stage } from './stage.js';
+import { Fx } from './fx.js';
+import { Tray } from './tray.js';
+import { Booklet } from './booklet.js';
+import { Drag } from './drag.js';
+import { FreeBuild } from './freebuild.js';
+import { Puzzle } from './puzzle.js';
+import { UI } from './ui.js';
+
 /*
  * Entry point: starts every module and runs the frame loop.
  *
- * Module map (each file defines one global object):
+ * Module map:
  *   config.js    CFG, PALETTE, SHAPES        constants
  *   schemes.js   SCHEMES                     the sets, drawn brick by brick, held by studs
  *   tween.js     Tween, Ease                 animations
@@ -20,10 +31,11 @@
 (function main() {
     Store.load();
     Stage.init(document.getElementById('canvas-container'));
-    Tray.init();
-    Booklet.init();
-    Drag.init();
-    FreeBuild.init();
+    Tray.init(Drag.start, mode => mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab());
+    Booklet.init(Puzzle);
+    Drag.init(Puzzle, FreeBuild);
+    FreeBuild.init(UI);
+    Puzzle.init(UI);
     UI.init();
 
     function onResize() {
@@ -50,7 +62,7 @@
         Drag.tick();
         Stage.update();
         Booklet.tick();
-        Stage.render();
+        Stage.render(Tray.render);
     }
     requestAnimationFrame(frame);
 })();

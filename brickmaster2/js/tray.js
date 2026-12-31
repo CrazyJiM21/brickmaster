@@ -1,3 +1,10 @@
+import { THREE, Pieces } from './engine.js';
+import { Stage } from './stage.js';
+import { CFG, SHAPES } from './data.js';
+import { I18n } from './i18n.js';
+import { Ease, Tween } from './tween.js';
+import { Sfx } from './sfx.js';
+
 /*
  * Tray: the box of loose pieces next to the build area.
  *
@@ -9,7 +16,7 @@
  * Layout uses two axes: "cross" (fixed by the tray size) and "along" (the scroll direction).
  * A side panel scrolls along world Z; a bottom strip on narrow screens scrolls along world X.
  */
-const Tray = (() => {
+export const Tray = (() => {
     const C = CFG.CELL;
     const TILT = CFG.TRAY_TILT;
     const PAD = 6;                        // margin inside the tray, world units
@@ -38,7 +45,10 @@ const Tray = (() => {
     const cellPx = () => (axis === 'x' ? CFG.TRAY_STRIP_CELL_PX : CFG.TRAY_CELL_PX);
     const pxPerUnit = () => cellPx() / C;
 
-    function init() {
+    let startDrag, canGrab;
+    function init(onDrag, canGrabPiece) {
+        startDrag = onDrag;
+        canGrab = canGrabPiece;
         el = document.getElementById('tray');
         titleEl = document.getElementById('tray-title');
         countEl = document.getElementById('tray-count');
@@ -495,10 +505,9 @@ const Tray = (() => {
         if (gesture) return;
         stopScroll();
         const item = pick(e.clientX, e.clientY);
-        const canGrab = mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab();
-        if (!item || !canGrab) startScroll(e);
+        if (!canGrab(mode) || !item) startScroll(e);
         else if (e.pointerType === 'touch' && along > visible) startScroll(e, item);
-        else Drag.start(item, e);
+        else startDrag(item, e);
     }
 
     function scrollUnits(px) {
@@ -538,7 +547,7 @@ const Tray = (() => {
                 if (Math.max(travel, Math.abs(towardBoard)) < 8) return;
                 if (towardBoard > travel) {
                     stop();
-                    Drag.start(pendingItem, ev);
+                    startDrag(pendingItem, ev);
                     return;
                 }
                 pendingItem = null;

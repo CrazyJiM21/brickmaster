@@ -39,7 +39,7 @@ Validation returns exit code 1 on error. Parse `ok`, `reports` and `errors` for 
 Fix the first error per file and repeat. A selected file still shares the catalog's ID
 namespace. The preview command accepts a standalone file outside the catalog and an optional
 second argument for the output directory. It overwrites the eight named PNGs there.
-It needs Chrome or Chromium, WebGL and access to the same Three.js CDN as index.html.
+It needs Chrome or Chromium, WebGL and the tracked brickmaster2/vendor/three.min.js file.
 Set CHROME_BIN to the browser executable if needed. The tool uses a temporary browser
 profile and limits sheets to 200 steps. Validation, conversion, building and tests run offline.
 

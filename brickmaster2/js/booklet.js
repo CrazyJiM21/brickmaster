@@ -1,3 +1,8 @@
+import { THREE, Pieces } from './engine.js';
+import { Stage } from './stage.js';
+import { CFG, SHAPES } from './data.js';
+import { I18n } from './i18n.js';
+
 /*
  * Booklet: the instruction panel, modelled on a paper Lego booklet.
  *   - "Step N / M" with arrows to look back at finished steps
@@ -7,7 +12,7 @@
  *
  * It has its own small WebGL renderer and only reads the Puzzle session.
  */
-const Booklet = (() => {
+export const Booklet = (() => {
     const C = CFG.CELL;
     const THUMB_PX_PER_UNIT = 1.5;
     const NARROW_SCREEN = 760;      // px; same breakpoint as the stylesheet
@@ -31,7 +36,9 @@ const Booklet = (() => {
     let pictureSize = { w: 0, h: 0 };
     let messageTimer = null;
 
-    function init() {
+    let elapsed;
+    function init(puzzle) {
+        elapsed = puzzle.elapsed;
         el = document.getElementById('booklet');
         ['name', 'time', 'prev', 'next', 'step', 'progress', 'count', 'picture', 'parts', 'msg', 'hint', 'exit', 'misses']
             .forEach(k => { dom[k] = document.getElementById('bk-' + k); });
@@ -63,8 +70,8 @@ const Booklet = (() => {
             el.classList.toggle('big');
             resize();
         });
-        dom.hint.addEventListener('click', () => Puzzle.hint());
-        dom.exit.addEventListener('click', () => Puzzle.exit());
+        dom.hint.addEventListener('click', puzzle.hint);
+        dom.exit.addEventListener('click', puzzle.exit);
     }
 
     function addLights(target) {
@@ -263,7 +270,7 @@ const Booklet = (() => {
     // Every frame: the clock, and the picture seen from the same side as the main view.
     function tick() {
         if (!s) return;
-        dom.time.textContent = formatTime(Puzzle.elapsed());
+        dom.time.textContent = formatTime(elapsed());
         const direction = Stage.camera.position.clone().sub(Stage.controls.target).normalize();
         camera.position.copy(direction.multiplyScalar(distance));
         camera.lookAt(0, 0, 0);

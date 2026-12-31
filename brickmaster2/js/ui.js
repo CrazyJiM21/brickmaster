@@ -1,9 +1,20 @@
+import { CFG, PALETTE, SCHEMES } from './data.js';
+import { Pieces } from './engine.js';
+import { I18n } from './i18n.js';
+import { Sfx } from './sfx.js';
+import { Store } from './store.js';
+import { Stage } from './stage.js';
+import { Tray } from './tray.js';
+import { Booklet } from './booklet.js';
+import { FreeBuild } from './freebuild.js';
+import { Puzzle } from './puzzle.js';
+
 /*
  * UI: the HTML around the 3D view - top bar, free-build controls, library of sets,
  * cover card and results card. Game logic lives in Puzzle and FreeBuild; this file only
  * shows things and forwards clicks.
  */
-const UI = (() => {
+export const UI = (() => {
     const TIERS = ['easy', 'medium', 'hard'];
     const { t } = I18n;
     let cover = null;

@@ -1,0 +1,64 @@
+const assert = require('node:assert/strict');
+const { CFG, SHAPES, generatedData } = require('./model-runtime');
+const { legacy, current } = require('./fixtures/saves.json');
+
+const key = 'brickmaster.save.v1';
+const defaults = { dark: true, sound: true, language: 'en' };
+const fresh = {
+    stars: {}, best: {}, settings: defaults, activeBuildId: 1,
+    builds: [{ id: 1, name: null, sourceId: null, pieces: [] }]
+};
+const { SCHEMES } = generatedData();
+const dependencies = { CFG, SHAPES, SCHEMES };
+
+function check(createStore, input, expected, damaged = false) {
+    const raw = damaged ? input : input === null ? null : JSON.stringify(input);
+    const storage = new Map([[key, raw]]);
+    const warnings = [];
+    const store = createStore(dependencies, {
+        localStorage: {
+            getItem: k => storage.get(k),
+            setItem: (k, value) => storage.set(k, value)
+        },
+        console: { warn: message => warnings.push(message) }
+    });
+    store.load();
+    // Compare the actual JSON persistence format.
+    const plain = value => JSON.parse(JSON.stringify(value));
+    assert.deepEqual(plain(store.data), expected);
+    assert.deepEqual(plain(store.activeBuild()), expected.builds.find(b => b.id === expected.activeBuildId));
+    assert.equal(warnings.length, damaged ? 1 : 0);
+    if (damaged || input?.builds?.length) assert.equal(storage.get(key), raw);
+    else assert.deepEqual(JSON.parse(storage.get(key)), expected);
+
+    store.data.settings.dark = !store.data.settings.dark;
+    store.save();
+    assert.deepEqual(JSON.parse(storage.get(key)), {
+        ...expected, settings: { ...expected.settings, dark: !expected.settings.dark }
+    });
+    assert.equal(storage.size, 1);
+}
+
+import('../brickmaster2/js/store-core.mjs').then(({ createStore }) => {
+    check(createStore, null, fresh);
+    check(createStore, legacy, {
+        ...fresh, stars: legacy.stars, best: legacy.best,
+        builds: [{ ...fresh.builds[0], pieces: legacy.sandbox }]
+    });
+    check(createStore, current, current);
+    check(createStore, { ...current, sandbox: legacy.sandbox }, current);
+    check(createStore, { builds: [], sandbox: legacy.sandbox }, fresh);
+    check(createStore, '{bad', { ...fresh, builds: [{ id: 1, name: null, pieces: [] }] }, true);
+    const warnings = [];
+    const blocked = createStore(dependencies, {
+        get localStorage() { throw new Error('Storage disabled'); },
+        console: { warn: message => warnings.push(message) }
+    });
+    blocked.load();
+    assert.equal(blocked.activeBuild().id, 1);
+    blocked.record('e2-duck', 2, 20, 1);
+    blocked.data.stars['removed-set'] = 3;
+    assert.equal(blocked.totalStars(), 2);
+    assert.equal(warnings.length, 2);
+    console.log('PASS save loading, migration, builds precedence, recovery and blocked storage');
+});
