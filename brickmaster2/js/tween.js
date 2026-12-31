@@ -2,7 +2,7 @@
  * Tween: a tiny animation helper driven by the main loop (see main.js).
  * Tween.add({ duration, delay, ease, update(eased, raw), done }) returns a handle for Tween.cancel().
  */
-const Ease = {
+export const Ease = {
     linear: t => t,
     inCubic: t => t * t * t,
     outCubic: t => 1 - Math.pow(1 - t, 3),
@@ -20,7 +20,7 @@ const Ease = {
     }
 };
 
-const Tween = (() => {
+export const Tween = (() => {
     const active = [];
 
     function add({ duration = 300, delay = 0, ease = Ease.outCubic, update = null, done = null }) {

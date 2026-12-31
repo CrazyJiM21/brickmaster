@@ -1,0 +1,3 @@
+# Keep generated and vendored files byte-identical across checkouts.
+brickmaster2/vendor/* -text
+brickmaster2/disk.js text eol=lf

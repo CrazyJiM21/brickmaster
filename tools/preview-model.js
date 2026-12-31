@@ -76,8 +76,8 @@ function preview(file, out) {
     const { pieces, report } = analyze(model);
     if (report.steps > 200) throw new Error('Preview sheet supports up to 200 steps');
     const dest = out || path.join(root, 'preview', model.id);
-    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const three = html.match(/<script src="https:[^"]+\/three.min.js"><\/script>/)[0];
+    const engine = pathToFileURL(path.join(root, 'brickmaster2/vendor/three.min.js'));
+    const three = '<script src="' + engine.href + '"></script>';
     const page = '<!doctype html><meta charset="utf-8"><body>' + three + '<script>\n' +
         source('js/config') + '\n' + source('js/pieces') + '\n(' + render.toString() + ')(' +
         JSON.stringify(pieces) + ');</script>';
@@ -94,7 +94,7 @@ function preview(file, out) {
             '--dump-dom', pathToFileURL(pageFile).href], { encoding: 'utf8', timeout: 60000, maxBuffer: 32000000 });
         if (run.error) throw run.error;
         const match = run.stdout.match(/<body>(\{.*?\})<\/body>/);
-        if (!match) throw new Error('Preview failed. Check Chrome, WebGL and Three.js CDN access. ' + run.stderr.slice(-400));
+        if (!match) throw new Error('Preview failed. Check Chrome, WebGL and local Three.js files. ' + run.stderr.slice(-400));
         const images = JSON.parse(match[1]);
         fs.mkdirSync(dest, { recursive: true });
         for (const [name, data] of Object.entries(images)) {

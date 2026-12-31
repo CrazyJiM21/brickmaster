@@ -1,17 +1,12 @@
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const project = dirname(fileURLToPath(import.meta.url));
-const three = join(project, 'node_modules/three');
-const vendor = [
-    ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'build/three.min.js'],
-    ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js', 'examples/js/controls/OrbitControls.js']
-];
-
 // Keep classic scripts in HTML order. Only explicitly referenced game files enter staging.
-function stage(root) {
+function stage(root, production) {
     const files = new Map();
     function copy(source, destination) {
         const target = join(root, destination);
@@ -22,17 +17,27 @@ function stage(root) {
 
     rmSync(root, { recursive: true, force: true });
     let html = readFileSync(join(project, 'index.html'), 'utf8');
-    for (const [url, path] of vendor) {
-        if (!html.includes(url)) throw new Error('Review Three.js script in index.html: ' + url);
-        const local = '/vendor/' + path.split('/').pop();
-        copy(join(three, path), 'public' + local);
-        html = html.replace(url, local);
+    const disk = /<script src="brickmaster2\/disk\.js(?:\?v=[a-f0-9]+)?"><\/script>/g;
+    if (html.match(disk)?.length !== 1) throw new Error('Expected exactly one disk entry in index.html');
+    html = html.replace(disk, '<script type="module" src="/brickmaster2/js/main.js"></script>');
+
+    // Vite processes the module entry, stylesheet and font URLs. Classic scripts
+    // must keep their lexical globals and execute synchronously before main.
+    for (const file of ['js/main.js', 'js/tween.js', 'css/style.css', 'vendor/latin.woff2', 'vendor/cyrillic.woff2']) {
+        copy(join(project, 'brickmaster2', file), 'brickmaster2/' + file);
     }
-    copy(join(three, 'LICENSE'), 'public/vendor/three.LICENSE.txt');
-    html = html.replace(/"(brickmaster2\/(?:js|lang|css)\/[\w-]+\.(js|css))\?v=[a-f0-9]{8}"/g,
-        (tag, path, ext) => {
-            copy(join(project, path), ext === 'js' ? 'public/' + path : path);
-            return ext === 'js' ? tag.replace('brickmaster2/', '/brickmaster2/') : '"/' + path + '"';
+    for (const name of ['three', 'inter']) {
+        const license = name + '.LICENSE.txt';
+        copy(join(project, 'brickmaster2/vendor', license), 'public/vendor/' + license);
+    }
+    html = html.replace(/"brickmaster2\/css\/style\.css(?:\?v=[a-f0-9]+)?"/, '"/brickmaster2/css/style.css"');
+    html = html.replace(/src="brickmaster2\/((?:js|lang|vendor)\/[\w.-]+)\.js(?:\?v=[a-f0-9]+)?"/g,
+        (_, name) => {
+            const source = join(project, 'brickmaster2', name + '.js');
+            const hash = production ? '-' + createHash('sha256').update(readFileSync(source)).digest('hex').slice(0, 12) : '';
+            const url = '/' + name + hash + '.js';
+            copy(source, 'public' + url);
+            return 'src="' + url + '"';
         });
     writeFileSync(join(root, 'index.html'), html);
     return files;
@@ -40,7 +45,7 @@ function stage(root) {
 
 export default defineConfig(({ command, isPreview }) => {
     const root = join(project, '.vite-game', command);
-    const files = isPreview ? new Map() : stage(root);
+    const files = isPreview ? new Map() : stage(root, command === 'build');
     return {
         root,
         base: process.env.BASE_URL || '/',

@@ -1,7 +1,12 @@
+import { Ease, Tween } from './tween.js';
+
+// Temporary bridge for classic stage, tray, drag and puzzle until their ESM migration.
+Object.assign(globalThis, { Ease, Tween });
+
 /*
  * Entry point: starts every module and runs the frame loop.
  *
- * Module map (each file defines one global object):
+ * Module map:
  *   config.js    CFG, PALETTE, SHAPES        constants
  *   schemes.js   SCHEMES                     the sets, drawn brick by brick, held by studs
  *   tween.js     Tween, Ease                 animations
