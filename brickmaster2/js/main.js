@@ -1,4 +1,4 @@
-import { Ease, Tween } from './tween.js';
+import { Tween } from './tween.js';
 import { Store } from './store.js';
 import { I18n } from './i18n.js';
 import { Sfx } from './sfx.js';
@@ -7,9 +7,11 @@ import { Fx } from './fx.js';
 import { Tray } from './tray.js';
 import { Booklet } from './booklet.js';
 import { Drag } from './drag.js';
+import { FreeBuild } from './freebuild.js';
+import { Puzzle } from './puzzle.js';
 
-// Remove each bridge when its last classic consumer migrates (see docs/BUILD.md).
-Object.assign(globalThis, { Ease, Tween, I18n, Sfx, Store, Stage, Fx, Tray, Booklet });
+// Only the classic UI needs this bridge until R05f.
+Object.assign(globalThis, { I18n, Sfx, Store, Stage, Tray, Booklet, FreeBuild, Puzzle });
 
 /*
  * Entry point: starts every module and runs the frame loop.
@@ -36,7 +38,8 @@ Object.assign(globalThis, { Ease, Tween, I18n, Sfx, Store, Stage, Fx, Tray, Book
     Tray.init(Drag.start, mode => mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab());
     Booklet.init(Puzzle);
     Drag.init(Puzzle, FreeBuild);
-    FreeBuild.init();
+    FreeBuild.init(UI);
+    Puzzle.init(UI);
     UI.init();
 
     function onResize() {

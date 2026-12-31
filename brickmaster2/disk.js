@@ -64,6 +64,7 @@
 	// brickmaster2/js/data.js
 	var english = LANG_EN;
 	var russian = LANG_RU;
+	var schemes = SCHEMES;
 	// brickmaster2/js/store-core.mjs
 	function createStore({ CFG, SHAPES, SCHEMES }, environment) {
 		const data = {
@@ -175,7 +176,7 @@
 	var Store = createStore({
 		CFG: config,
 		SHAPES: shapes,
-		SCHEMES
+		SCHEMES: schemes
 	}, globalThis);
 	// brickmaster2/js/i18n.js
 	var I18n = (() => {
@@ -939,12 +940,12 @@
 			mode = null;
 			updateLabel();
 		}
-		function fillPuzzle(pieces$1, onDone) {
+		function fillPuzzle(pieces$2, onDone) {
 			clear();
 			mode = "puzzle";
 			measure();
 			const token = fillToken;
-			items = pieces$1.map((p) => {
+			items = pieces$2.map((p) => {
 				const [w, h, d] = shapes[p.shape];
 				const lying = h > 1;
 				const hx = (lying ? h : w) * C / 2 + 1;
@@ -1795,17 +1796,410 @@
 			active: () => !!drag
 		};
 	})();
+	// brickmaster2/js/freebuild.js
+	var FreeBuild = (() => {
+		const CLICK_TOLERANCE = 5;
+		let active = false;
+		let tool = "build";
+		let color = palette[0];
+		let rot = 0;
+		let downAt = null;
+		let ui;
+		function init(view) {
+			ui = view;
+			const canvas = Stage.canvas;
+			canvas.addEventListener("pointerdown", (e) => {
+				downAt = {
+					x: e.clientX,
+					y: e.clientY
+				};
+			});
+			canvas.addEventListener("pointerup", (e) => {
+				if (!active || tool !== "delete" || !downAt) return;
+				if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > CLICK_TOLERANCE) return;
+				const piece = Stage.pieceAt(e.clientX, e.clientY);
+				if (!piece) return;
+				Stage.removePiece(piece, { animate: true });
+				Sfx.tick();
+				save();
+			});
+		}
+		function enter() {
+			active = true;
+			ui.setMode("free");
+			Stage.clear();
+			Store.activeBuild().pieces.forEach((p) => Stage.addPiece(p));
+			Tray.fillFree(color, rot);
+			ui.layoutView();
+			Stage.home();
+		}
+		function leave() {
+			active = false;
+			Stage.clear();
+			Tray.clear();
+		}
+		function snapshot() {
+			return Stage.pieces().map((p) => ({
+				shape: p.shape,
+				rot: p.rot,
+				x: p.x,
+				y: p.y,
+				z: p.z,
+				c: p.c
+			}));
+		}
+		function save() {
+			Store.savePieces(snapshot());
+		}
+		function place(p) {
+			if (!active) return;
+			Stage.addPiece(p, { pop: true });
+			Sfx.click();
+			save();
+		}
+		function canGrab() {
+			if (active && tool === "delete") ui.setTool("build");
+			return active;
+		}
+		function setTool(next) {
+			tool = next;
+		}
+		function setColor(next) {
+			color = next;
+			Tray.recolor(color);
+		}
+		function rotate() {
+			rot ^= 1;
+			Tray.setFreeRot(rot);
+			return rot;
+		}
+		function reset() {
+			if (!active || !Stage.pieces().length) return;
+			if (!confirm(I18n.t("clearConfirm", { name: I18n.buildName(Store.activeBuild()) }))) return;
+			Stage.clear();
+			save();
+		}
+		return {
+			init,
+			enter,
+			leave,
+			snapshot,
+			place,
+			canGrab,
+			setTool,
+			setColor,
+			rotate,
+			reset,
+			rot: () => rot,
+			color: () => color
+		};
+	})();
+	// brickmaster2/js/puzzle.js
+	var Puzzle = (() => {
+		const C = config.CELL;
+		const KEEP_VIEW_SCALE = 1.5, KEEP_VIEW_MIN = 90;
+		const outlineGroup = new engine.Group();
+		const zoneGroup = new engine.Group();
+		const outlineMaterial = new engine.LineBasicMaterial({ color: 0xf59e0b });
+		let ui;
+		let s = null;
+		let coverGroup = null;
+		const active = () => !!s;
+		const canGrab = () => !!s && s.phase === "play";
+		function init(view) {
+			ui = view;
+		}
+		function start(tier, id) {
+			teardown();
+			const scheme = schemes[tier].find((x) => x.id === id);
+			const pieces$1 = pieces.forScheme(scheme);
+			pieces$1.forEach((p) => {
+				p.filled = false;
+			});
+			const steps = pieces.planSteps(pieces$1, config.STEP_SIZE[tier]);
+			const box = new engine.Box3();
+			pieces$1.forEach((p) => box.union(p.box));
+			const margin = config.ZONE_MARGIN * C;
+			const zone = {
+				x0: box.min.x - margin,
+				x1: box.max.x + margin,
+				z0: box.min.z - margin,
+				z1: box.max.z + margin
+			};
+			const center = new engine.Vector3((zone.x0 + zone.x1) / 2, (box.min.y + box.max.y) / 2, (zone.z0 + zone.z1) / 2);
+			const radius = new engine.Vector3(zone.x1 - zone.x0, box.max.y - box.min.y, zone.z1 - zone.z0).length() / 2;
+			s = {
+				tier,
+				scheme,
+				pieces: pieces$1,
+				steps,
+				zone,
+				center,
+				radius,
+				phase: "cover",
+				stepIdx: 0,
+				placedCount: 0,
+				misses: 0,
+				hintUsed: false,
+				hintActive: false,
+				hintTimer: null,
+				startTime: 0,
+				finalTime: 0,
+				coverTween: null
+			};
+			FreeBuild.leave();
+			ui.setMode("puzzle");
+			Stage.scene.add(zoneGroup, outlineGroup);
+			buildZone();
+			Booklet.open(s);
+			ui.layoutView();
+			Stage.frame(center, radius);
+			showCover();
+		}
+		function teardown() {
+			if (!s) return;
+			Tween.cancel(s.coverTween);
+			clearTimeout(s.hintTimer);
+			if (coverGroup) {
+				Stage.scene.remove(coverGroup);
+				coverGroup = null;
+			}
+			clearGroup(outlineGroup);
+			clearGroup(zoneGroup);
+			Stage.scene.remove(zoneGroup, outlineGroup);
+			Stage.controls.autoRotate = false;
+			ui.hideCover();
+			ui.hideResults();
+			Booklet.close();
+			Tray.clear();
+			Fx.clear();
+			Stage.clear();
+			s = null;
+		}
+		function exit() {
+			teardown();
+			FreeBuild.enter();
+		}
+		function editCopy() {
+			if (!s || s.phase !== "done") return;
+			const center = s.center.clone(), radius = s.radius;
+			Store.createBuild(s.scheme.id, FreeBuild.snapshot());
+			exit();
+			Stage.frame(center, Math.max(radius * KEEP_VIEW_SCALE, KEEP_VIEW_MIN));
+		}
+		function clearGroup(group) {
+			group.children.slice().forEach((child) => {
+				group.remove(child);
+				if (child.material && child.material !== outlineMaterial) child.material.dispose();
+			});
+		}
+		function buildZone() {
+			const { x0, x1, z0, z1 } = s.zone;
+			const fill = new engine.Mesh(new engine.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), new engine.MeshBasicMaterial({
+				color: 0xf59e0b,
+				transparent: true,
+				opacity: .1,
+				depthWrite: false
+			}));
+			fill.position.set((x0 + x1) / 2, .08, (z0 + z1) / 2);
+			const border = new engine.LineLoop(new engine.BufferGeometry().setFromPoints([
+				new engine.Vector3(x0, .12, z0),
+				new engine.Vector3(x1, .12, z0),
+				new engine.Vector3(x1, .12, z1),
+				new engine.Vector3(x0, .12, z1)
+			]), new engine.LineBasicMaterial({
+				color: 0xf59e0b,
+				transparent: true,
+				opacity: .7
+			}));
+			zoneGroup.add(fill, border);
+		}
+		function showCover() {
+			const session = s;
+			const group = new engine.Group();
+			group.position.set(s.center.x, 0, s.center.z);
+			s.pieces.forEach((p) => {
+				const mesh = pieces.makeMesh(p.shape, p.c);
+				pieces.applyPose(mesh, p);
+				mesh.position.x -= s.center.x;
+				mesh.position.z -= s.center.z;
+				group.add(mesh);
+			});
+			Stage.scene.add(group);
+			coverGroup = group;
+			ui.showCover(s.scheme, s.pieces.length);
+			s.coverTween = Tween.add({
+				duration: config.COVER_MS,
+				ease: Ease.inOutCubic,
+				update: (e) => {
+					group.rotation.y = e * Math.PI * 2;
+				},
+				done: () => {
+					if (s === session) endCover();
+				}
+			});
+		}
+		function endCover() {
+			if (!s || s.phase !== "cover") return;
+			const session = s;
+			const group = coverGroup;
+			Tween.cancel(s.coverTween);
+			s.phase = "pour";
+			ui.hideCover();
+			Tween.add({
+				duration: 320,
+				ease: Ease.inCubic,
+				update: (e) => {
+					group.scale.setScalar(1 - e * .98);
+					group.rotation.y += .12;
+				},
+				done: () => {
+					Stage.scene.remove(group);
+					if (coverGroup === group) coverGroup = null;
+					if (s !== session) return;
+					Tray.fillPuzzle(s.pieces, () => {
+						if (s === session) beginPlay();
+					});
+				}
+			});
+		}
+		function beginPlay() {
+			s.phase = "play";
+			s.startTime = performance.now();
+			Booklet.refresh();
+			refreshOutlines();
+		}
+		function refreshOutlines() {
+			clearGroup(outlineGroup);
+			if (!s || s.phase !== "play") return;
+			if (!config.SCENE_OUTLINES[s.tier] && !s.hintActive) return;
+			s.steps[s.stepIdx].forEach((p) => {
+				if (p.filled) return;
+				const ghost = new engine.Mesh(pieces.boxGeometry(p.shape), new engine.MeshBasicMaterial({
+					color: p.c,
+					transparent: true,
+					opacity: .25,
+					depthWrite: false
+				}));
+				ghost.add(new engine.LineSegments(pieces.edges(p.shape), outlineMaterial));
+				pieces.applyPose(ghost, p);
+				outlineGroup.add(ghost);
+			});
+		}
+		function findTarget(shape, color, ray, hit) {
+			if (!canGrab()) return null;
+			let best = null, bestDistance = 1e400;
+			s.steps[s.stepIdx].forEach((p) => {
+				if (p.filled || p.shape !== shape || p.c !== color) return;
+				if (!(hit && p.cells.some(([x, y, z]) => Math.abs(x - hit.cell.x) <= 1 && Math.abs(y - hit.cell.y) <= 1 && Math.abs(z - hit.cell.z) <= 1)) && !ray.intersectsBox(p.box)) return;
+				const distance = ray.distanceSqToPoint(p.center);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					best = p;
+				}
+			});
+			return best;
+		}
+		function place(target) {
+			if (!canGrab() || target.filled) return;
+			target.filled = true;
+			s.placedCount++;
+			Stage.addPiece(target, { pop: true });
+			Sfx.click();
+			if (s.placedCount === s.pieces.length) {
+				finish();
+				return;
+			}
+			if (s.steps[s.stepIdx].every((p) => p.filled)) {
+				s.stepIdx++;
+				Sfx.step();
+				Booklet.showStep(s.stepIdx);
+			} else Booklet.refresh();
+			refreshOutlines();
+		}
+		function miss(shape, color) {
+			if (!canGrab()) return;
+			s.misses++;
+			Sfx.miss();
+			const wanted = s.steps[s.stepIdx].some((p) => !p.filled && p.shape === shape && p.c === color);
+			Booklet.say(wanted ? "wrongPlace" : "wrongPiece");
+			Booklet.refresh();
+		}
+		function hint() {
+			if (!canGrab()) return;
+			s.hintUsed = true;
+			s.hintActive = true;
+			refreshOutlines();
+			clearTimeout(s.hintTimer);
+			const session = s;
+			s.hintTimer = setTimeout(() => {
+				if (s !== session) return;
+				s.hintActive = false;
+				refreshOutlines();
+			}, config.HINT_MS);
+		}
+		function elapsed() {
+			if (!s || !s.startTime) return 0;
+			return s.phase === "done" ? s.finalTime : (performance.now() - s.startTime) / 1e3;
+		}
+		function finish() {
+			s.finalTime = (performance.now() - s.startTime) / 1e3;
+			s.phase = "done";
+			clearTimeout(s.hintTimer);
+			clearGroup(outlineGroup);
+			clearGroup(zoneGroup);
+			const par = s.pieces.length * config.PAR_SECONDS_PER_PIECE;
+			const clean = !s.hintUsed && s.misses <= config.MAX_MISSES_FOR_STAR;
+			const fast = s.finalTime <= par;
+			const stars = 1 + (clean ? 1 : 0) + (fast ? 1 : 0);
+			const starsBefore = Store.totalStars();
+			Store.record(s.scheme.id, stars, s.finalTime, s.misses);
+			const starsAfter = Store.totalStars();
+			const unlocked = Object.keys(config.UNLOCK_STARS).find((t) => starsBefore < config.UNLOCK_STARS[t] && starsAfter >= config.UNLOCK_STARS[t]) || null;
+			Booklet.close();
+			ui.layoutView();
+			Sfx.fanfare();
+			Fx.confetti(new engine.Vector3(s.center.x, s.center.y * 2 + 10, s.center.z));
+			Stage.frame(new engine.Vector3(s.center.x, s.center.y - s.radius * .45, s.center.z), s.radius * 1.15);
+			Stage.controls.autoRotate = true;
+			ui.showResults({
+				tier: s.tier,
+				id: s.scheme.id,
+				stars,
+				time: s.finalTime,
+				par,
+				misses: s.misses,
+				hintUsed: s.hintUsed,
+				clean,
+				fast,
+				unlocked
+			});
+		}
+		return {
+			init,
+			start,
+			exit,
+			editCopy,
+			endCover,
+			active,
+			canGrab,
+			findTarget,
+			place,
+			miss,
+			hint,
+			elapsed
+		};
+	})();
 	// brickmaster2/js/main.js
 	Object.assign(globalThis, {
-		Ease,
-		Tween,
 		I18n,
 		Sfx,
 		Store,
 		Stage,
-		Fx,
 		Tray,
-		Booklet
+		Booklet,
+		FreeBuild,
+		Puzzle
 	});
 	(function main() {
 		Store.load();
@@ -1813,7 +2207,8 @@
 		Tray.init(Drag.start, (mode) => mode === "free" ? FreeBuild.canGrab() : Puzzle.canGrab());
 		Booklet.init(Puzzle);
 		Drag.init(Puzzle, FreeBuild);
-		FreeBuild.init();
+		FreeBuild.init(UI);
+		Puzzle.init(UI);
 		UI.init();
 		function onResize() {
 			Stage.resize();

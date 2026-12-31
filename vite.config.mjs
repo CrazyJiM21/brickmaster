@@ -26,7 +26,7 @@ function stage(root, production) {
     const modules = [
         'main.js', 'data.js', 'store.js', 'store-core.mjs', 'model-core.mjs',
         'i18n.js', 'tween.js', 'sfx.js', 'engine.js', 'stage.js', 'fx.js',
-        'tray.js', 'booklet.js', 'drag.js'
+        'tray.js', 'booklet.js', 'drag.js', 'freebuild.js', 'puzzle.js'
     ];
     for (const file of [...modules.map(name => 'js/' + name), 'css/style.css', 'vendor/latin.woff2', 'vendor/cyrillic.woff2']) {
         copy(join(project, 'brickmaster2', file), 'brickmaster2/' + file);

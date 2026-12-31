@@ -1,3 +1,14 @@
+import { CFG, SCHEMES } from './data.js';
+import { THREE, Pieces } from './engine.js';
+import { Ease, Tween } from './tween.js';
+import { Booklet } from './booklet.js';
+import { FreeBuild } from './freebuild.js';
+import { Fx } from './fx.js';
+import { Stage } from './stage.js';
+import { Store } from './store.js';
+import { Tray } from './tray.js';
+import { Sfx } from './sfx.js';
+
 /*
  * Puzzle: one run of building a set by its instructions.
  *
@@ -8,18 +19,23 @@
  *
  * The session object `s` is shared with Booklet, which only reads it.
  */
-const Puzzle = (() => {
+export const Puzzle = (() => {
     const C = CFG.CELL;
     // The view after copying on a finished set: wider than the model, to leave room to build.
     const KEEP_VIEW_SCALE = 1.5, KEEP_VIEW_MIN = 90;
     const outlineGroup = new THREE.Group();
     const zoneGroup = new THREE.Group();
     const outlineMaterial = new THREE.LineBasicMaterial({ color: 0xf59e0b });
+    let ui;
     let s = null;
     let coverGroup = null;
 
     const active = () => !!s;
     const canGrab = () => !!s && s.phase === 'play';
+
+    function init(view) {
+        ui = view;
+    }
 
     function start(tier, id) {
         teardown();
@@ -45,11 +61,11 @@ const Puzzle = (() => {
         };
 
         FreeBuild.leave();
-        UI.setMode('puzzle');
+        ui.setMode('puzzle');
         Stage.scene.add(zoneGroup, outlineGroup);
         buildZone();
         Booklet.open(s);            // open from the start, so the view is framed around it once
-        UI.layoutView();
+        ui.layoutView();
         Stage.frame(center, radius);
         showCover();
     }
@@ -63,8 +79,8 @@ const Puzzle = (() => {
         clearGroup(zoneGroup);
         Stage.scene.remove(zoneGroup, outlineGroup);
         Stage.controls.autoRotate = false;
-        UI.hideCover();
-        UI.hideResults();
+        ui.hideCover();
+        ui.hideResults();
         Booklet.close();
         Tray.clear();
         Fx.clear();
@@ -124,7 +140,7 @@ const Puzzle = (() => {
         });
         Stage.scene.add(group);
         coverGroup = group;
-        UI.showCover(s.scheme, s.pieces.length);
+        ui.showCover(s.scheme, s.pieces.length);
         s.coverTween = Tween.add({
             duration: CFG.COVER_MS, ease: Ease.inOutCubic,
             update: e => { group.rotation.y = e * Math.PI * 2; },
@@ -139,7 +155,7 @@ const Puzzle = (() => {
         const group = coverGroup;
         Tween.cancel(s.coverTween);
         s.phase = 'pour';
-        UI.hideCover();
+        ui.hideCover();
         Tween.add({
             duration: 320, ease: Ease.inCubic,
             update: e => {
@@ -266,17 +282,17 @@ const Puzzle = (() => {
             .find(t => starsBefore < CFG.UNLOCK_STARS[t] && starsAfter >= CFG.UNLOCK_STARS[t]) || null;
 
         Booklet.close();
-        UI.layoutView();
+        ui.layoutView();
         Sfx.fanfare();
         Fx.confetti(new THREE.Vector3(s.center.x, s.center.y * 2 + 10, s.center.z));
         // Aim below the model so it rises clear of the results card, then let it turn.
         Stage.frame(new THREE.Vector3(s.center.x, s.center.y - s.radius * 0.45, s.center.z), s.radius * 1.15);
         Stage.controls.autoRotate = true;
-        UI.showResults({
+        ui.showResults({
             tier: s.tier, id: s.scheme.id,
             stars, time: s.finalTime, par, misses: s.misses, hintUsed: s.hintUsed, clean, fast, unlocked
         });
     }
 
-    return { start, exit, editCopy, endCover, active, canGrab, findTarget, place, miss, hint, elapsed };
+    return { init, start, exit, editCopy, endCover, active, canGrab, findTarget, place, miss, hint, elapsed };
 })();
