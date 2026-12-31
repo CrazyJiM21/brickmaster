@@ -11,13 +11,15 @@
     "disk:check": "node tools/build-disk.mjs --check && node tools/stamp-version.js --check",
     "preview": "vite preview",
     "models:check": "node tools/validate-model.js --json && node tools/build-models.js --check && node tools/stamp-version.js --check",
-    "test": "node tools/test-model-core.mjs && node tools/test-models.js && node tools/test-saves.js && node tools/test-catalog.js"
+    "test": "node tools/test-model-core.mjs && node tools/test-models.js && node tools/test-saves.js && node tools/test-catalog.js",
+    "test:dist": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.2",
     "three": "0.128.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "vite": "8.4.6"
   }
 }
