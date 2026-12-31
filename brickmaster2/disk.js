@@ -694,6 +694,1107 @@
 			clear
 		};
 	})();
+	// brickmaster2/js/tray.js
+	var Tray = (() => {
+		const C = config.CELL;
+		const TILT = config.TRAY_TILT;
+		const PAD = 6;
+		const LABEL_PX = {
+			z: 30,
+			x: 20
+		};
+		const DROP_HEIGHT = 260;
+		const REVEAL_BELOW = 3;
+		const BACKGROUNDS = {
+			dark: 1579035,
+			light: 0xe4e4e7
+		};
+		const UP = new engine.Vector3(0, 1, 0);
+		const LYING = new engine.Quaternion().setFromAxisAngle(new engine.Vector3(0, 0, 1), Math.PI / 2);
+		let el, titleEl, countEl, barEl;
+		let scene, camera, light, raycaster;
+		const group = new engine.Group();
+		let items = [];
+		let mode = null;
+		let rect = {
+			x: 0,
+			y: 0,
+			w: 1,
+			h: 1
+		};
+		let axis = "z";
+		let cross = 100, visible = 100, along = 100, scroll = 0;
+		let glide = null, wheelTarget = null, wheelTime = 0, gesture = null;
+		let background = BACKGROUNDS.dark;
+		let freeAngle = 0, turnTween = null;
+		let fillToken = 0;
+		let slideId = 0;
+		const cellPx = () => axis === "x" ? config.TRAY_STRIP_CELL_PX : config.TRAY_CELL_PX;
+		const pxPerUnit = () => cellPx() / C;
+		let startDrag, canGrab;
+		function init(onDrag, canGrabPiece) {
+			startDrag = onDrag;
+			canGrab = canGrabPiece;
+			el = document.getElementById("tray");
+			titleEl = document.getElementById("tray-title");
+			countEl = document.getElementById("tray-count");
+			barEl = document.getElementById("tray-bar");
+			scene = new engine.Scene();
+			scene.add(new engine.AmbientLight(0xaaaaaa));
+			light = new engine.DirectionalLight(0xffffff, .8);
+			light.castShadow = true;
+			light.shadow.mapSize.set(2048, 2048);
+			const cam = light.shadow.camera;
+			cam.left = -420;
+			cam.right = 420;
+			cam.top = 420;
+			cam.bottom = -420;
+			cam.near = 10;
+			cam.far = 1200;
+			light.shadow.bias = -8e-4;
+			light.shadow.normalBias = .4;
+			scene.add(light, light.target);
+			const floor = new engine.Mesh(new engine.PlaneGeometry(8e3, 8e3).rotateX(-Math.PI / 2), new engine.ShadowMaterial({ opacity: .32 }));
+			floor.receiveShadow = true;
+			scene.add(floor, group);
+			camera = new engine.OrthographicCamera(-1, 1, 1, -1, 1, 2500);
+			raycaster = new engine.Raycaster();
+			el.addEventListener("pointerdown", onPointerDown);
+			el.addEventListener("wheel", onWheel, { passive: false });
+			measure();
+			updateCamera();
+		}
+		function measure() {
+			const box = el.getBoundingClientRect();
+			rect = {
+				x: Math.round(box.left + el.clientLeft),
+				y: Math.round(box.top + el.clientTop),
+				w: Math.max(1, el.clientWidth),
+				h: Math.max(1, el.clientHeight)
+			};
+			axis = rect.w > rect.h * 1.4 ? "x" : "z";
+			const s = pxPerUnit();
+			const spanX = rect.w / s;
+			const spanZ = rect.h / (s * Math.cos(TILT));
+			cross = axis === "z" ? spanX : spanZ;
+			visible = axis === "z" ? spanZ : spanX;
+			camera.left = -rect.w / (2 * s);
+			camera.right = rect.w / (2 * s);
+			camera.top = rect.h / (2 * s);
+			camera.bottom = -rect.h / (2 * s);
+			camera.updateProjectionMatrix();
+		}
+		function updateCamera() {
+			const maxScroll = Math.max(0, along - visible);
+			scroll = Math.min(Math.max(scroll, 0), maxScroll);
+			const focus = axis === "z" ? new engine.Vector3(cross / 2, 0, visible / 2 + scroll) : new engine.Vector3(visible / 2 + scroll, 0, cross / 2);
+			camera.position.set(focus.x, Math.cos(TILT) * 800, focus.z + Math.sin(TILT) * 800);
+			camera.lookAt(focus);
+			camera.updateMatrixWorld();
+			light.position.set(focus.x - 130, 420, focus.z + 170);
+			light.target.position.copy(focus);
+			light.target.updateMatrixWorld();
+			if (maxScroll <= .5) {
+				barEl.hidden = true;
+				return;
+			}
+			barEl.hidden = false;
+			const size = Math.max(.12, visible / along) * 100;
+			const start = scroll / maxScroll * (100 - size);
+			barEl.style.cssText = axis === "z" ? `right:3px;top:${start}%;width:4px;height:${size}%` : `bottom:3px;left:${start}%;height:4px;width:${size}%`;
+		}
+		function labelPad() {
+			return LABEL_PX[axis] / (pxPerUnit() * Math.cos(TILT));
+		}
+		function toScreen(point) {
+			const v = point.clone().project(camera);
+			return {
+				x: rect.x + (v.x + 1) / 2 * rect.w,
+				y: rect.y + (1 - v.y) / 2 * rect.h
+			};
+		}
+		function shuffle(list) {
+			for (let i = list.length - 1; i > 0; i--) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[list[i], list[j]] = [list[j], list[i]];
+			}
+			return list;
+		}
+		function tooClose(a, ax, az, b, bx, bz) {
+			const gap = config.TRAY_GAP;
+			const dx = bx - ax, dz = bz - az;
+			if (Math.hypot(dx, dz) >= a.r + b.r + gap) return false;
+			const axes = [a, b].flatMap((it) => {
+				const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
+				return [[cos, -sin], [sin, cos]];
+			});
+			const reach = (it, [x, z]) => {
+				const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
+				return (it.hx + gap / 2) * Math.abs(cos * x - sin * z) + (it.hz + gap / 2) * Math.abs(sin * x + cos * z);
+			};
+			return axes.every((axisDir) => Math.abs(dx * axisDir[0] + dz * axisDir[1]) < reach(a, axisDir) + reach(b, axisDir));
+		}
+		function halfAlong(it) {
+			const cos = Math.abs(Math.cos(it.yaw)), sin = Math.abs(Math.sin(it.yaw));
+			return axis === "z" ? it.hx * sin + it.hz * cos : it.hx * cos + it.hz * sin;
+		}
+		function compact() {
+			const start = axis === "z" ? labelPad() : PAD;
+			const acrossKey = axis === "z" ? "x" : "z";
+			const settled = [];
+			let end = start;
+			items.slice().sort((a, b) => a.home[axis] - b.home[axis]).forEach((it) => {
+				const across = it.home[acrossKey];
+				const near = settled.filter((o) => Math.abs(o.home[acrossKey] - across) < it.r + o.r + config.TRAY_GAP);
+				const free = (at) => near.every((o) => axis === "z" ? !tooClose(it, across, at, o, o.home.x, o.home.z) : !tooClose(it, at, across, o, o.home.x, o.home.z));
+				const half = halfAlong(it);
+				let at = it.home[axis];
+				while (!free(at)) at += 1;
+				[5, 1].forEach((step) => {
+					while (at - step >= start + half && free(at - step)) at -= step;
+				});
+				it.home[axis] = at;
+				settled.push(it);
+				end = Math.max(end, at + half);
+			});
+			along = end + PAD;
+		}
+		function scatter() {
+			const gap = config.TRAY_GAP;
+			const alongStart = axis === "z" ? labelPad() : PAD;
+			const crossStart = axis === "z" ? PAD : labelPad();
+			const usableCross = cross - crossStart - PAD;
+			const area = items.reduce((sum, it) => sum + (it.hx * 2 + gap) * (it.hz * 2 + gap), 0);
+			const density = axis === "x" ? .5 : .4;
+			let length = Math.max(visible - alongStart - PAD, area / density / usableCross);
+			const settled = [];
+			shuffle(items.slice()).forEach((it) => {
+				for (let tries = 1;; tries++) {
+					const c = crossStart + it.r + Math.random() * Math.max(0, usableCross - it.r * 2);
+					const a = alongStart + it.r + Math.random() * Math.max(0, length - it.r * 2);
+					const x = axis === "z" ? c : a, z = axis === "z" ? a : c;
+					if (settled.every((o) => !tooClose(it, x, z, o, o.home.x, o.home.z))) {
+						it.home = new engine.Vector3(x, C / 2, z);
+						settled.push(it);
+						break;
+					}
+					if (tries % 120 === 0) length *= 1.12;
+				}
+			});
+			compact();
+		}
+		function flow() {
+			const gap = 14;
+			const slots = items.map((it) => {
+				const [w, h, d] = shapes[it.shape];
+				return {
+					it,
+					size: Math.max(w, d) * C,
+					height: h * C,
+					lift: (h - 1) * C * Math.tan(TILT)
+				};
+			});
+			if (axis === "z") {
+				const rows = [];
+				let row = [], width = 0;
+				slots.forEach((slot) => {
+					if (row.length && width + gap + slot.size > cross - 12) {
+						rows.push(row);
+						row = [];
+						width = 0;
+					}
+					width += (row.length ? gap : 0) + slot.size;
+					row.push(slot);
+				});
+				if (row.length) rows.push(row);
+				let z = labelPad() + 4;
+				rows.forEach((r) => {
+					const rowWidth = r.reduce((sum, slot) => sum + slot.size, 0) + gap * (r.length - 1);
+					const depth = Math.max(...r.map((slot) => slot.size));
+					z += Math.max(...r.map((slot) => slot.lift));
+					let x = (cross - rowWidth) / 2;
+					r.forEach((slot) => {
+						slot.it.home = new engine.Vector3(x + slot.size / 2, slot.height / 2, z + depth / 2);
+						x += slot.size + gap;
+					});
+					z += depth + gap;
+				});
+				along = z + PAD;
+			} else {
+				let x = 14;
+				const z = labelPad() + (cross - labelPad()) / 2;
+				slots.forEach((slot) => {
+					slot.it.home = new engine.Vector3(x + slot.size / 2, slot.height / 2, z);
+					x += slot.size + gap;
+				});
+				along = x + PAD;
+			}
+		}
+		function clear() {
+			stopScroll();
+			fillToken++;
+			items.forEach((it) => group.remove(it.mesh));
+			items = [];
+			scroll = 0;
+			mode = null;
+			updateLabel();
+		}
+		function fillPuzzle(pieces$1, onDone) {
+			clear();
+			mode = "puzzle";
+			measure();
+			const token = fillToken;
+			items = pieces$1.map((p) => {
+				const [w, h, d] = shapes[p.shape];
+				const lying = h > 1;
+				const hx = (lying ? h : w) * C / 2 + 1;
+				const hz = (lying ? 1 : d) * C / 2 + 1;
+				return {
+					shape: p.shape,
+					color: p.c,
+					lying,
+					hx,
+					hz,
+					r: Math.hypot(hx, hz),
+					yaw: Math.random() * Math.PI * 2,
+					taken: false
+				};
+			});
+			scatter();
+			updateCamera();
+			const order = shuffle(items.slice());
+			const stagger = Math.min(40, 1400 / order.length);
+			order.forEach((it, i) => {
+				const mesh = pieces.makeMesh(it.shape, it.color, "tray");
+				const quat = new engine.Quaternion().setFromAxisAngle(UP, it.yaw);
+				if (it.lying) quat.multiply(LYING);
+				mesh.quaternion.copy(quat);
+				mesh.position.copy(it.home);
+				mesh.position.y += DROP_HEIGHT;
+				mesh.visible = false;
+				mesh.userData.item = it;
+				it.mesh = mesh;
+				it.homeQuat = quat.clone();
+				group.add(mesh);
+				Tween.add({
+					delay: i * stagger,
+					duration: 520,
+					ease: Ease.outBounce,
+					update: (e) => {
+						if (token !== fillToken) return;
+						mesh.visible = !it.taken;
+						mesh.position.set(it.home.x, it.home.y + DROP_HEIGHT * (1 - e), it.home.z);
+					},
+					done: () => {
+						if (token !== fillToken) return;
+						if (i % 3 === 0) Sfx.tick();
+						if (i === order.length - 1 && onDone) onDone();
+					}
+				});
+			});
+			updateLabel();
+		}
+		function fillFree(color, rot) {
+			clear();
+			mode = "free";
+			Tween.cancel(turnTween);
+			freeAngle = (rot & 1) * Math.PI / 2;
+			measure();
+			items = FREE_TRAY_ORDER.map((shape) => ({
+				shape,
+				color,
+				taken: false
+			}));
+			flow();
+			updateCamera();
+			items.forEach((it, i) => {
+				const mesh = pieces.makeMesh(it.shape, it.color, "tray");
+				mesh.position.copy(it.home);
+				mesh.scale.setScalar(.01);
+				mesh.userData.item = it;
+				it.mesh = mesh;
+				group.add(mesh);
+				Tween.add({
+					delay: i * 25,
+					duration: 260,
+					ease: Ease.outBack,
+					update: (e) => mesh.scale.setScalar(Math.max(.01, e))
+				});
+			});
+			orientFreePieces();
+			updateLabel();
+		}
+		function recolor(color) {
+			if (mode !== "free") return;
+			items.forEach((it) => {
+				it.color = color;
+				it.mesh.material = pieces.material(color, "tray");
+			});
+		}
+		function setFreeRot(rot) {
+			if (mode !== "free") return;
+			Tween.cancel(turnTween);
+			const from = freeAngle, to = (rot & 1) * Math.PI / 2;
+			turnTween = Tween.add({
+				duration: 200,
+				update: (e) => {
+					freeAngle = from + (to - from) * e;
+				}
+			});
+		}
+		function orientFreePieces() {
+			const { position } = Stage.camera;
+			const { target } = Stage.controls;
+			const yaw = freeAngle - Math.atan2(position.x - target.x, position.z - target.z);
+			for (const it of items) if (it.mesh.rotation.y !== yaw) it.mesh.rotation.y = yaw;
+		}
+		function updateLabel() {
+			if (!titleEl) return;
+			titleEl.textContent = I18n.t(mode === "free" ? "shapes" : "pieces");
+			countEl.textContent = mode === "puzzle" ? I18n.t("left", { n: items.length }) : "";
+		}
+		function pick(clientX, clientY) {
+			const ndc = new engine.Vector2((clientX - rect.x) / rect.w * 2 - 1, -((clientY - rect.y) / rect.h) * 2 + 1);
+			raycaster.setFromCamera(ndc, camera);
+			const hits = raycaster.intersectObjects(group.children.filter((m) => m.visible), false);
+			if (hits.length) return hits[0].object.userData.item;
+			let best = null, bestDistance = 26;
+			items.forEach((it) => {
+				if (it.taken) return;
+				const at = toScreen(it.home);
+				const distance = Math.hypot(at.x - clientX, at.y - clientY);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					best = it;
+				}
+			});
+			return best;
+		}
+		function take(item) {
+			if (mode === "free") return { quat: new engine.Quaternion().setFromAxisAngle(UP, freeAngle) };
+			const quat = item.mesh.quaternion.clone();
+			if (mode === "puzzle") {
+				item.taken = true;
+				item.mesh.visible = false;
+			}
+			return { quat };
+		}
+		function putBack(item) {
+			if (!items.includes(item)) return;
+			item.taken = false;
+			const mesh = item.mesh;
+			mesh.visible = true;
+			mesh.position.copy(item.home);
+			mesh.quaternion.copy(item.homeQuat);
+			Tween.add({
+				duration: 220,
+				ease: Ease.outBack,
+				update: (e) => mesh.scale.setScalar(.7 + .3 * e)
+			});
+		}
+		function consume(item) {
+			const index = items.indexOf(item);
+			if (index === -1 || mode !== "puzzle") return;
+			items.splice(index, 1);
+			group.remove(item.mesh);
+			updateLabel();
+			closeUp();
+		}
+		function closeUp() {
+			const lengthFrom = along;
+			compact();
+			const lengthTo = along;
+			along = lengthFrom;
+			const moves = items.filter((it) => !it.taken).map((it) => ({
+				it,
+				from: it.mesh.position.clone()
+			}));
+			const id = ++slideId, token = fillToken;
+			Tween.add({
+				duration: 260,
+				update: (e) => {
+					if (id !== slideId || token !== fillToken) return;
+					moves.forEach(({ it, from }) => it.mesh.position.lerpVectors(from, it.home, e));
+					along = lengthFrom + (lengthTo - lengthFrom) * e;
+					updateCamera();
+				},
+				done: () => {
+					if (id === slideId && token === fillToken) reveal();
+				}
+			});
+		}
+		function reveal() {
+			if (gesture || glide || wheelTarget !== null) return;
+			const at = (it) => axis === "z" ? it.home.z : it.home.x;
+			const left = items.filter((it) => !it.taken);
+			const inView = (start) => left.filter((it) => at(it) > start && at(it) < start + visible).length;
+			if (!left.length || inView(scroll) >= Math.min(REVEAL_BELOW, left.length)) return;
+			const maxScroll = Math.max(0, along - visible);
+			let to = scroll, most = inView(scroll);
+			left.forEach((it) => {
+				[at(it) - it.r - PAD, at(it) + it.r + PAD - visible].forEach((raw) => {
+					const start = Math.min(Math.max(raw, 0), maxScroll);
+					const count = inView(start);
+					if (count > most || count === most && Math.abs(start - scroll) < Math.abs(to - scroll)) {
+						to = start;
+						most = count;
+					}
+				});
+			});
+			glideTo(to, 450, Ease.inOutCubic);
+		}
+		function slotScreen(item) {
+			const at = toScreen(item.home);
+			return {
+				x: Math.min(rect.x + rect.w - 10, Math.max(rect.x + 10, at.x)),
+				y: Math.min(rect.y + rect.h - 10, Math.max(rect.y + 10, at.y))
+			};
+		}
+		function slots() {
+			return items.filter((it) => !it.taken).map((it) => Object.assign({
+				shape: it.shape,
+				color: it.color
+			}, toScreen(it.home)));
+		}
+		function contains(clientX, clientY) {
+			const box = el.getBoundingClientRect();
+			return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+		}
+		function onPointerDown(e) {
+			if (e.target.closest("button")) return;
+			e.preventDefault();
+			if (gesture) return;
+			stopScroll();
+			const item = pick(e.clientX, e.clientY);
+			if (!canGrab(mode) || !item) startScroll(e);
+			else if (e.pointerType === "touch" && along > visible) startScroll(e, item);
+			else startDrag(item, e);
+		}
+		function scrollUnits(px) {
+			return px / (pxPerUnit() * (axis === "z" ? Math.cos(TILT) : 1));
+		}
+		function stopScroll() {
+			Tween.cancel(glide);
+			glide = wheelTarget = null;
+			if (gesture) gesture();
+		}
+		function glideTo(to, duration, ease = Ease.outCubic) {
+			stopScroll();
+			const from = scroll;
+			if (from === to) return;
+			glide = Tween.add({
+				duration,
+				ease,
+				update: (e) => {
+					scroll = from + (to - from) * e;
+					updateCamera();
+				},
+				done: () => {
+					glide = wheelTarget = null;
+				}
+			});
+		}
+		function startScroll(e, pendingItem = null) {
+			const position = (ev) => axis === "z" ? ev.clientY : ev.clientX;
+			let last = position(e), time = e.timeStamp, speed = 0;
+			const move = (ev) => {
+				if (ev.pointerId !== e.pointerId) return;
+				const now = position(ev);
+				if (pendingItem) {
+					const towardBoard = axis === "z" ? e.clientX - ev.clientX : e.clientY - ev.clientY;
+					const travel = Math.abs(now - last);
+					if (Math.max(travel, Math.abs(towardBoard)) < 8) return;
+					if (towardBoard > travel) {
+						stop();
+						startDrag(pendingItem, ev);
+						return;
+					}
+					pendingItem = null;
+				}
+				const dt = Math.max(1, ev.timeStamp - time);
+				const before = scroll;
+				scroll += scrollUnits(last - now);
+				updateCamera();
+				if (dt > 80 || scroll === before) speed = 0;
+				speed += ((scroll - before) / dt - speed) * (1 - Math.exp(-dt / 35));
+				last = now;
+				time = ev.timeStamp;
+			};
+			const stop = (ev) => {
+				if (ev && ev.pointerId !== e.pointerId) return;
+				gesture = null;
+				document.removeEventListener("pointermove", move);
+				document.removeEventListener("pointerup", stop);
+				document.removeEventListener("pointercancel", stop);
+				if (!ev || ev.type !== "pointerup" || ev.timeStamp - time > 80) return;
+				if (Math.abs(speed) < scrollUnits(.05)) return;
+				const duration = 550;
+				const distance = Math.min(Math.abs(speed) * duration / 3, visible * 1.5);
+				glideTo(scroll + Math.sign(speed) * distance, duration);
+			};
+			gesture = stop;
+			document.addEventListener("pointermove", move);
+			document.addEventListener("pointerup", stop);
+			document.addEventListener("pointercancel", stop);
+		}
+		function onWheel(e) {
+			e.preventDefault();
+			if (gesture) return;
+			const unit = e.deltaMode === 1 ? scrollUnits(16) : e.deltaMode === 2 ? visible : scrollUnits(1);
+			const delta = axis === "x" && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+			if (!delta) return;
+			const base = wheelTarget !== null && (wheelTarget - scroll) * delta > 0 ? wheelTarget : scroll;
+			const to = Math.max(0, Math.min(along - visible, base + delta * unit));
+			if (wheelTarget === null) {
+				stopScroll();
+				wheelTime = performance.now();
+			}
+			wheelTarget = to;
+		}
+		function advanceWheel() {
+			const now = performance.now();
+			wheelTarget = Math.min(wheelTarget, Math.max(0, along - visible));
+			scroll += (wheelTarget - scroll) * (1 - Math.exp(-(now - wheelTime) / 55));
+			wheelTime = now;
+			if (Math.abs(wheelTarget - scroll) < scrollUnits(.25)) {
+				scroll = wheelTarget;
+				wheelTarget = null;
+			}
+			updateCamera();
+		}
+		function layout() {
+			stopScroll();
+			const previousAxis = axis, previousCross = cross;
+			measure();
+			const changed = previousAxis !== axis || Math.abs(previousCross - cross) > 1;
+			if (mode === "puzzle" && items.length) {
+				slideId++;
+				if (changed) scatter();
+				else compact();
+			}
+			if (mode === "free") flow();
+			if (mode) items.forEach((it) => it.mesh.position.copy(it.home));
+			updateCamera();
+		}
+		function viewInsets() {
+			const box = el.getBoundingClientRect();
+			return axis === "z" ? {
+				right: Stage.view.w - box.left,
+				bottom: 0
+			} : {
+				right: 0,
+				bottom: Stage.view.h - box.top
+			};
+		}
+		function setTheme(dark) {
+			background = dark ? BACKGROUNDS.dark : BACKGROUNDS.light;
+		}
+		function render(renderer) {
+			if (mode === "free") orientFreePieces();
+			if (wheelTarget !== null) advanceWheel();
+			const y = Stage.view.h - rect.y - rect.h;
+			renderer.setViewport(rect.x, y, rect.w, rect.h);
+			renderer.setScissor(rect.x, y, rect.w, rect.h);
+			renderer.setScissorTest(true);
+			renderer.setClearColor(background, 1);
+			renderer.clear();
+			renderer.render(scene, camera);
+			renderer.setScissorTest(false);
+		}
+		return {
+			init,
+			layout,
+			updateLabel,
+			viewInsets,
+			cellPx,
+			setTheme,
+			render,
+			clear,
+			fillPuzzle,
+			fillFree,
+			recolor,
+			setFreeRot,
+			take,
+			putBack,
+			consume,
+			slotScreen,
+			slots,
+			contains
+		};
+	})();
+	// brickmaster2/js/booklet.js
+	var Booklet = (() => {
+		const C = config.CELL;
+		const THUMB_PX_PER_UNIT = 1.5;
+		const NARROW_SCREEN = 760;
+		const SMALL_PICTURE = 110;
+		const THEMES = {
+			dark: {
+				line: 0xffffff,
+				dim: 5395035,
+				plate: 2894899
+			},
+			light: {
+				line: 1579035,
+				dim: 0xc4c4cc,
+				plate: 0xd4d4d8
+			}
+		};
+		let el;
+		const dom = {};
+		let renderer, scene, camera, modelGroup, thumbScene, thumbCamera;
+		let lineMaterial, plateMaterial, studMaterial;
+		const studGeometry = new engine.CylinderGeometry(config.STUD_RADIUS, config.STUD_RADIUS, config.STUD_HEIGHT, 8);
+		const dimMaterials = /* @__PURE__ */ new Map();
+		const thumbs = /* @__PURE__ */ new Map();
+		let theme = THEMES.dark;
+		let s = null;
+		let viewIdx = 0;
+		let distance = 100;
+		let pictureSize = {
+			w: 0,
+			h: 0
+		};
+		let messageTimer = null;
+		let elapsed;
+		function init(puzzle) {
+			elapsed = puzzle.elapsed;
+			el = document.getElementById("booklet");
+			[
+				"name",
+				"time",
+				"prev",
+				"next",
+				"step",
+				"progress",
+				"count",
+				"picture",
+				"parts",
+				"msg",
+				"hint",
+				"exit",
+				"misses"
+			].forEach((k) => {
+				dom[k] = document.getElementById("bk-" + k);
+			});
+			renderer = new engine.WebGLRenderer({
+				antialias: true,
+				alpha: true
+			});
+			renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+			renderer.setClearColor(0, 0);
+			dom.picture.appendChild(renderer.domElement);
+			scene = new engine.Scene();
+			modelGroup = new engine.Group();
+			scene.add(modelGroup);
+			addLights(scene);
+			camera = new engine.PerspectiveCamera(35, 1, 1, 5e3);
+			thumbScene = new engine.Scene();
+			addLights(thumbScene);
+			thumbCamera = new engine.OrthographicCamera(-1, 1, 1, -1, 1, 1e3);
+			thumbCamera.position.set(120, 150, 200);
+			thumbCamera.lookAt(0, 0, 0);
+			lineMaterial = new engine.LineBasicMaterial({ color: theme.line });
+			plateMaterial = new engine.MeshLambertMaterial({ color: theme.plate });
+			studMaterial = new engine.MeshLambertMaterial({ color: theme.plate });
+			dom.prev.addEventListener("click", () => showStep(viewIdx - 1));
+			dom.next.addEventListener("click", () => showStep(viewIdx + 1));
+			dom.picture.addEventListener("click", () => {
+				el.classList.toggle("big");
+				resize();
+			});
+			dom.hint.addEventListener("click", puzzle.hint);
+			dom.exit.addEventListener("click", puzzle.exit);
+		}
+		function addLights(target) {
+			target.add(new engine.AmbientLight(0xaaaaaa));
+			const sun = new engine.DirectionalLight(0xffffff, .8);
+			sun.position.set(120, 320, 200);
+			target.add(sun);
+		}
+		function open(session) {
+			s = session;
+			el.hidden = false;
+			el.classList.remove("big");
+			dom.hint.hidden = config.SCENE_OUTLINES[s.tier];
+			dom.msg.textContent = "";
+			fitDistance();
+			showStep(0);
+		}
+		function close() {
+			s = null;
+			el.hidden = true;
+			clearTimeout(messageTimer);
+			clearModel();
+		}
+		function resize() {
+			if (!s) return;
+			const w = dom.picture.clientWidth, h = dom.picture.clientHeight;
+			if (!w || !h || w === pictureSize.w && h === pictureSize.h) return;
+			pictureSize = {
+				w,
+				h
+			};
+			renderer.setSize(w, h, false);
+			camera.aspect = w / h;
+			camera.updateProjectionMatrix();
+			fitDistance();
+		}
+		function fitDistance() {
+			const vertical = engine.MathUtils.degToRad(camera.fov / 2);
+			const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+			const small = pictureSize.w && Math.min(pictureSize.w, pictureSize.h) < SMALL_PICTURE;
+			distance = s.radius / Math.sin(Math.min(vertical, horizontal)) * (small ? .8 : 1.08);
+		}
+		function showStep(index) {
+			if (!s) return;
+			viewIdx = Math.min(Math.max(index, 0), s.stepIdx);
+			buildPicture();
+			refresh();
+		}
+		function refresh() {
+			if (!s) return;
+			dom.name.textContent = s.scheme.icon + " " + I18n.t(s.scheme.id);
+			if (dom.msg.textContent) dom.msg.textContent = I18n.t(dom.msg.dataset.key);
+			const past = viewIdx < s.stepIdx;
+			dom.step.textContent = I18n.t("step", {
+				n: viewIdx + 1,
+				total: s.steps.length
+			}) + (past ? " ✓" : "");
+			dom.prev.disabled = viewIdx === 0;
+			dom.next.disabled = !past;
+			dom.progress.style.width = s.placedCount / s.pieces.length * 100 + "%";
+			dom.count.textContent = I18n.t("progress", {
+				n: s.placedCount,
+				total: s.pieces.length
+			});
+			dom.misses.textContent = I18n.t("misses", { n: s.misses });
+			renderParts();
+			resize();
+		}
+		function clearModel() {
+			modelGroup.children.slice().forEach((child) => modelGroup.remove(child));
+		}
+		function buildPicture() {
+			clearModel();
+			const { x0, x1, z0, z1 } = s.zone;
+			const plate = new engine.Mesh(new engine.BoxGeometry(x1 - x0, 2, z1 - z0), plateMaterial);
+			plate.position.set(0, -1 - s.center.y, 0);
+			modelGroup.add(plate);
+			const cols = Math.round((x1 - x0) / C), rows = Math.round((z1 - z0) / C);
+			const studs = new engine.InstancedMesh(studGeometry, studMaterial, cols * rows);
+			const matrix = new engine.Matrix4();
+			let n = 0;
+			for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+				matrix.makeTranslation(x0 + (i + .5) * C - s.center.x, config.STUD_HEIGHT / 2 - s.center.y, z0 + (j + .5) * C - s.center.z);
+				studs.setMatrixAt(n++, matrix);
+			}
+			studs.frustumCulled = false;
+			modelGroup.add(studs);
+			s.pieces.forEach((p) => {
+				if (p.step > viewIdx + 1) return;
+				const isNew = p.step === viewIdx + 1;
+				const mesh = new engine.Mesh(pieces.geometry(p.shape), isNew ? pieces.material(p.c, "book") : dimMaterial(p.c));
+				pieces.applyPose(mesh, p);
+				mesh.position.sub(s.center);
+				if (isNew) mesh.add(new engine.LineSegments(pieces.edges(p.shape), lineMaterial));
+				modelGroup.add(mesh);
+			});
+		}
+		function dimMaterial(color) {
+			if (!dimMaterials.has(color)) {
+				const faded = new engine.Color(color).lerp(new engine.Color(theme.dim), .6);
+				dimMaterials.set(color, new engine.MeshStandardMaterial({
+					color: faded,
+					roughness: .6
+				}));
+			}
+			return dimMaterials.get(color);
+		}
+		function renderParts() {
+			const groups = /* @__PURE__ */ new Map();
+			s.steps[viewIdx].forEach((p) => {
+				const k = p.shape + "|" + p.c;
+				if (!groups.has(k)) groups.set(k, {
+					shape: p.shape,
+					color: p.c,
+					total: 0,
+					done: 0
+				});
+				const g = groups.get(k);
+				g.total++;
+				if (p.filled) g.done++;
+			});
+			dom.parts.innerHTML = "";
+			const scale = window.innerWidth <= NARROW_SCREEN ? .6 : 1;
+			groups.forEach((g) => {
+				const image = thumb(g.shape, g.color);
+				const size = Math.round(image.size * scale);
+				const part = document.createElement("div");
+				const complete = g.done === g.total;
+				part.className = "part" + (complete ? " done" : "");
+				const status = complete ? "<span class=\"part-check\">✓</span>" : g.done ? `<span class="part-left">${I18n.t("left", { n: g.total - g.done })}</span>` : "";
+				part.innerHTML = `<img src="${image.url}" width="${size}" height="${size}" alt="${g.shape}"><span class="part-count">${g.total}×</span>${status}`;
+				dom.parts.appendChild(part);
+			});
+		}
+		function thumb(shape, color) {
+			const k = shape + color;
+			if (!thumbs.has(k)) {
+				const [w, h, d] = shapes[shape];
+				const radius = Math.hypot(w, h + .3, d) * C / 2 + 1;
+				const size = Math.ceil(radius * 2 * THUMB_PX_PER_UNIT);
+				const mesh = new engine.Mesh(pieces.geometry(shape), pieces.material(color, "book"));
+				thumbScene.add(mesh);
+				thumbCamera.left = -radius;
+				thumbCamera.right = radius;
+				thumbCamera.top = radius;
+				thumbCamera.bottom = -radius;
+				thumbCamera.updateProjectionMatrix();
+				const before = renderer.getSize(new engine.Vector2());
+				renderer.setSize(size, size, false);
+				renderer.render(thumbScene, thumbCamera);
+				const url = renderer.domElement.toDataURL();
+				renderer.setSize(before.x, before.y, false);
+				thumbScene.remove(mesh);
+				thumbs.set(k, {
+					url,
+					size
+				});
+			}
+			return thumbs.get(k);
+		}
+		function say(key) {
+			dom.msg.dataset.key = key;
+			dom.msg.textContent = I18n.t(key);
+			clearTimeout(messageTimer);
+			messageTimer = setTimeout(() => {
+				dom.msg.textContent = "";
+			}, 2400);
+		}
+		function setTheme(dark) {
+			theme = dark ? THEMES.dark : THEMES.light;
+			lineMaterial.color.set(theme.line);
+			plateMaterial.color.set(theme.plate);
+			studMaterial.color.set(theme.plate);
+			dimMaterials.clear();
+			if (s) buildPicture();
+		}
+		function formatTime(seconds) {
+			const t = Math.floor(seconds);
+			return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+		}
+		function tick() {
+			if (!s) return;
+			dom.time.textContent = formatTime(elapsed());
+			const direction = Stage.camera.position.clone().sub(Stage.controls.target).normalize();
+			camera.position.copy(direction.multiplyScalar(distance));
+			camera.lookAt(0, 0, 0);
+			renderer.render(scene, camera);
+		}
+		return {
+			init,
+			open,
+			close,
+			resize,
+			showStep,
+			refresh,
+			say,
+			setTheme,
+			tick,
+			formatTime
+		};
+	})();
+	// brickmaster2/js/drag.js
+	var Drag = (() => {
+		const UP = new engine.Vector3(0, 1, 0);
+		const pointer = {
+			x: 0,
+			y: 0
+		};
+		let drag = null;
+		let puzzle, freeBuild;
+		function init(puzzleMode, freeMode) {
+			puzzle = puzzleMode;
+			freeBuild = freeMode;
+			document.addEventListener("keydown", (e) => {
+				if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey) rotate();
+			});
+		}
+		function rotate() {
+			if (puzzle.active()) {
+				if (drag) drag.rot ^= 1;
+			} else {
+				const rot = freeBuild.rotate();
+				if (drag) drag.rot = rot;
+			}
+		}
+		const clampScale = (v) => Math.min(3, Math.max(.3, v));
+		function start(item, e) {
+			if (drag) return;
+			pointer.x = e.clientX;
+			pointer.y = e.clientY;
+			const free = !puzzle.active();
+			const { quat } = Tray.take(item);
+			const material = pieces.material(item.color).clone();
+			material.transparent = true;
+			const mesh = new engine.Mesh(pieces.geometry(item.shape), material);
+			const outline = new engine.LineSegments(pieces.edges(item.shape), new engine.LineBasicMaterial({ color: 0xffffff }));
+			outline.visible = false;
+			mesh.add(outline);
+			Stage.dragGroup.add(mesh);
+			const at = Stage.viewPlanePoint(pointer.x, pointer.y);
+			const current = {
+				item,
+				mesh,
+				material,
+				outline,
+				free,
+				shape: item.shape,
+				color: item.color,
+				rot: free ? freeBuild.rot() : 0,
+				startQuat: quat,
+				startScale: clampScale(Tray.cellPx() / Stage.cellPxAt(at)),
+				progress: 0,
+				zone: "tray",
+				hit: null,
+				target: null,
+				placement: null
+			};
+			drag = current;
+			Tween.add({
+				duration: 180,
+				update: (e2) => {
+					current.progress = e2;
+				}
+			});
+			Stage.controls.enabled = false;
+			document.body.classList.add("dragging");
+			document.addEventListener("pointermove", onMove);
+			document.addEventListener("pointerup", onUp);
+			document.addEventListener("pointercancel", onCancel);
+			Sfx.pick();
+			update();
+		}
+		function zoneAt(x, y) {
+			if (Tray.contains(x, y)) return "tray";
+			const under = document.elementFromPoint(x, y);
+			return under && under.closest(".ui-block") ? "ui" : "board";
+		}
+		function update() {
+			if (!drag) return;
+			const d = drag;
+			d.zone = zoneAt(pointer.x, pointer.y);
+			d.hit = null;
+			d.target = null;
+			d.placement = null;
+			let position = null;
+			let rot = d.rot;
+			if (d.zone === "board") {
+				d.hit = Stage.hitCell(pointer.x, pointer.y);
+				if (d.free) {
+					if (d.hit) {
+						d.placement = Stage.restPlacement(d.hit, d.shape, d.rot, true);
+						if (d.placement) {
+							d.placement.c = d.color;
+							position = pieces.centerOf(d.placement);
+						}
+					}
+				} else {
+					d.target = puzzle.findTarget(d.shape, d.color, Stage.ray(), d.hit);
+					if (d.target) {
+						position = d.target.center;
+						rot = d.target.rot;
+					} else if (d.hit) position = pieces.centerOf(Stage.restPlacement(d.hit, d.shape, d.rot, false));
+				}
+			}
+			if (!position) position = Stage.viewPlanePoint(pointer.x, pointer.y);
+			const locked = !!(d.target || d.placement);
+			const upright = new engine.Quaternion().setFromAxisAngle(UP, rot & 1 ? Math.PI / 2 : 0);
+			d.mesh.position.copy(position);
+			d.mesh.quaternion.copy(d.startQuat).slerp(upright, d.progress);
+			d.mesh.scale.setScalar(d.startScale + (1 - d.startScale) * d.progress);
+			d.outline.visible = locked;
+			d.material.opacity = locked ? 1 : d.zone === "board" ? .7 : .92;
+		}
+		function onMove(e) {
+			pointer.x = e.clientX;
+			pointer.y = e.clientY;
+		}
+		function onUp(e) {
+			pointer.x = e.clientX;
+			pointer.y = e.clientY;
+			update();
+			finish(false);
+		}
+		function onCancel() {
+			finish(true);
+		}
+		function finish(cancelled) {
+			if (!drag) return;
+			const d = drag;
+			drag = null;
+			document.removeEventListener("pointermove", onMove);
+			document.removeEventListener("pointerup", onUp);
+			document.removeEventListener("pointercancel", onCancel);
+			document.body.classList.remove("dragging");
+			Stage.controls.enabled = true;
+			if (!cancelled && d.target) {
+				discard(d);
+				Tray.consume(d.item);
+				puzzle.place(d.target);
+			} else if (!cancelled && d.placement) {
+				discard(d);
+				freeBuild.place(d.placement);
+			} else if (d.free) vanish(d);
+			else {
+				if (!cancelled && d.zone === "board" && d.hit) puzzle.miss(d.shape, d.color);
+				flyBack(d);
+			}
+		}
+		function discard(d) {
+			Stage.dragGroup.remove(d.mesh);
+			d.material.dispose();
+			d.outline.material.dispose();
+		}
+		function vanish(d) {
+			const from = d.mesh.scale.x;
+			Tween.add({
+				duration: 150,
+				ease: Ease.inCubic,
+				update: (e) => d.mesh.scale.setScalar(Math.max(.01, from * (1 - e))),
+				done: () => discard(d)
+			});
+		}
+		function flyBack(d) {
+			d.outline.visible = false;
+			const slot = Tray.slotScreen(d.item);
+			const to = Stage.viewPlanePoint(slot.x, slot.y);
+			const from = d.mesh.position.clone();
+			const fromQuat = d.mesh.quaternion.clone();
+			const fromScale = d.mesh.scale.x;
+			const toScale = clampScale(Tray.cellPx() / Stage.cellPxAt(to));
+			Tween.add({
+				duration: 260,
+				ease: Ease.inOutCubic,
+				update: (e) => {
+					d.mesh.position.lerpVectors(from, to, e);
+					d.mesh.quaternion.copy(fromQuat).slerp(d.startQuat, e);
+					d.mesh.scale.setScalar(fromScale + (toScale - fromScale) * e);
+				},
+				done: () => {
+					discard(d);
+					Tray.putBack(d.item);
+				}
+			});
+		}
+		return {
+			init,
+			start,
+			tick: update,
+			active: () => !!drag
+		};
+	})();
 	// brickmaster2/js/main.js
 	Object.assign(globalThis, {
 		Ease,
@@ -702,14 +1803,16 @@
 		Sfx,
 		Store,
 		Stage,
-		Fx
+		Fx,
+		Tray,
+		Booklet
 	});
 	(function main() {
 		Store.load();
 		Stage.init(document.getElementById("canvas-container"));
-		Tray.init();
-		Booklet.init();
-		Drag.init();
+		Tray.init(Drag.start, (mode) => mode === "free" ? FreeBuild.canGrab() : Puzzle.canGrab());
+		Booklet.init(Puzzle);
+		Drag.init(Puzzle, FreeBuild);
 		FreeBuild.init();
 		UI.init();
 		function onResize() {
