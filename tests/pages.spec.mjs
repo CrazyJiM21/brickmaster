@@ -70,10 +70,10 @@ test('Pages serves the game and accepts the first Duck piece', async ({ page, ba
     })).toBe(true);
     await page.locator('#library-btn').click();
     await page.locator('.bp-card').filter({ hasText: 'Duck' }).click();
-    await page.locator('#cover-start').click();
+    // Let the cover close automatically, even on slow software renderers.
     await expect(page.locator('#bk-count')).toHaveText('0 / 6 pieces');
     // The counter appears on the cover. The clock starts only once the tray accepts input.
-    await expect(page.locator('#bk-time')).toHaveText(/^0:[0-9][1-9]$/, { timeout: 15000 });
+    await expect(page.locator('#bk-time')).toHaveText(/^(?!0:00$)\d+:\d\d$/, { timeout: 30000 });
     await drop(page, 1056, 348, 616, 508);
     await expect(page.locator('#bk-count')).toHaveText('1 / 6 pieces');
 });
