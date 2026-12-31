@@ -41,7 +41,10 @@ const stamped = html.replace(LOCAL_ASSET, (whole, attribute, file) => {
     return `${attribute}="${file}?v=${hash}"`;
 });
 
-if (stamped !== html) {
+if (stamped !== html && process.argv.includes('--check')) {
+    console.error('Stale asset versions in index.html. Run node tools/stamp-version.js');
+    process.exitCode = 1;
+} else if (stamped !== html) {
     fs.writeFileSync(PAGE, stamped);
     console.log('index.html: asset versions updated');
 }

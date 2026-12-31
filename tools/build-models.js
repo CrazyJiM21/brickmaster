@@ -30,7 +30,7 @@ for (const [file, text] of Object.entries(output)) {
     const dest = path.join(root, 'brickmaster2', file);
     if (process.argv.includes('--check')) {
         if (fs.readFileSync(dest, 'utf8') !== text) {
-            console.error('Stale file:', file);
+            console.error('Stale file:', file, '— run node tools/build-models.js');
             process.exitCode = 1;
         }
     } else fs.writeFileSync(dest, text);
