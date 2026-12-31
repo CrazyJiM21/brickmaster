@@ -43,7 +43,7 @@ export default defineConfig(({ command, isPreview }) => {
     const files = isPreview ? new Map() : stage(root);
     return {
         root,
-        base: './',
+        base: process.env.BASE_URL || '/',
         build: { outDir: join(project, 'dist'), emptyOutDir: true },
         plugins: [{
             name: 'brickmaster-classic',
