@@ -2,7 +2,7 @@
  * Sfx: sound effects synthesised with WebAudio, so the game needs no audio files.
  * The audio context is created on the first user gesture (browsers require that).
  */
-const Sfx = (() => {
+export const Sfx = (() => {
     let ctx = null;
     let master = null;
     let enabled = true;

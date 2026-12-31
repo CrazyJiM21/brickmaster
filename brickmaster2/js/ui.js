@@ -5,7 +5,7 @@
  */
 const UI = (() => {
     const TIERS = ['easy', 'medium', 'hard'];
-    const { t } = I18n;
+    const t = (...args) => I18n.t(...args);
     let cover = null;
     const byId = id => document.getElementById(id);
     let tab = 'easy';

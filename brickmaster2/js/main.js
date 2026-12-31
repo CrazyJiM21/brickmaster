@@ -1,7 +1,10 @@
 import { Ease, Tween } from './tween.js';
+import { Store } from './data.js';
+import { I18n } from './i18n.js';
+import { Sfx } from './sfx.js';
 
-// Temporary bridge for classic stage, tray, drag and puzzle until their ESM migration.
-Object.assign(globalThis, { Ease, Tween });
+// Remove each bridge when its last classic consumer migrates (see docs/BUILD.md).
+Object.assign(globalThis, { Ease, Tween, I18n, Sfx });
 
 /*
  * Entry point: starts every module and runs the frame loop.

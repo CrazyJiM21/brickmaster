@@ -1,5 +1,6 @@
-// Plain scripts keep both dictionaries available when index.html is opened from disk.
-const I18n = (() => {
+import { LANG_EN, LANG_RU, Store } from './data.js';
+
+export const I18n = (() => {
     const language = () => Store.data.settings.language === 'ru' ? 'ru' : 'en';
 
     function t(key, params = {}) {

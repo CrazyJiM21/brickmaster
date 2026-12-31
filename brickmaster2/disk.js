@@ -56,13 +56,162 @@
 			tick
 		};
 	})();
+	CFG;
+	SHAPES;
+	PALETTE;
+	var { dims, cellsOf, studLinks, fromLayers, planSteps } = Pieces;
+	// brickmaster2/js/data.js
+	var english = LANG_EN;
+	var russian = LANG_RU;
+	SCHEMES;
+	var store = Store;
 	// brickmaster2/js/main.js
 	Object.assign(globalThis, {
 		Ease,
-		Tween
+		Tween,
+		I18n: (() => {
+			const language = () => store.data.settings.language === "ru" ? "ru" : "en";
+			function t(key, params = {}) {
+				return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
+			}
+			function translate(root = document) {
+				root.querySelectorAll("[data-text]").forEach((el) => {
+					el.textContent = t(el.dataset.text);
+				});
+				root.querySelectorAll("[data-title]").forEach((el) => {
+					el.title = t(el.dataset.title);
+				});
+				root.querySelectorAll("[data-aria-label]").forEach((el) => {
+					el.setAttribute("aria-label", t(el.dataset.ariaLabel));
+				});
+			}
+			function buildName(build) {
+				if (build.name) return build.name;
+				if (build.sourceId) return t("copyName", { name: t(build.sourceId) });
+				return t("defaultName", { id: build.id });
+			}
+			return {
+				language,
+				t,
+				translate,
+				buildName
+			};
+		})(),
+		Sfx: (() => {
+			let ctx = null;
+			let master = null;
+			let enabled = true;
+			function context() {
+				if (!enabled) return null;
+				if (!ctx) {
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					if (!AudioCtx) return null;
+					ctx = new AudioCtx();
+					master = ctx.createGain();
+					master.gain.value = .35;
+					master.connect(ctx.destination);
+				}
+				if (ctx.state === "suspended") ctx.resume();
+				return ctx;
+			}
+			function tone(freq, duration, { type = "sine", volume = .3, at = 0, slideTo = null } = {}) {
+				const ac = context();
+				if (!ac) return;
+				const t0 = ac.currentTime + at;
+				const osc = ac.createOscillator();
+				const gain = ac.createGain();
+				osc.type = type;
+				osc.frequency.setValueAtTime(freq, t0);
+				if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+				gain.gain.setValueAtTime(volume, t0);
+				gain.gain.exponentialRampToValueAtTime(.001, t0 + duration);
+				osc.connect(gain);
+				gain.connect(master);
+				osc.start(t0);
+				osc.stop(t0 + duration + .02);
+			}
+			function noise(duration, { volume = .3, at = 0, freq = 3e3 } = {}) {
+				const ac = context();
+				if (!ac) return;
+				const t0 = ac.currentTime + at;
+				const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
+				const data = buffer.getChannelData(0);
+				for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+				const source = ac.createBufferSource();
+				source.buffer = buffer;
+				const filter = ac.createBiquadFilter();
+				filter.type = "bandpass";
+				filter.frequency.value = freq;
+				const gain = ac.createGain();
+				gain.gain.value = volume;
+				source.connect(filter);
+				filter.connect(gain);
+				gain.connect(master);
+				source.start(t0);
+			}
+			return {
+				unlock: context,
+				setEnabled(on) {
+					enabled = on;
+				},
+				click() {
+					noise(.035, {
+						volume: .5,
+						freq: 2600 + Math.random() * 1200
+					});
+					tone(1100 + Math.random() * 300, .05, {
+						type: "square",
+						volume: .08
+					});
+				},
+				tick() {
+					noise(.03, {
+						volume: .22,
+						freq: 1800 + Math.random() * 1500
+					});
+				},
+				pick() {
+					tone(620, .06, {
+						volume: .12,
+						slideTo: 880
+					});
+				},
+				miss() {
+					tone(170, .2, {
+						type: "triangle",
+						volume: .3,
+						slideTo: 80
+					});
+				},
+				step() {
+					tone(660, .12, { volume: .18 });
+					tone(990, .18, {
+						volume: .18,
+						at: .09
+					});
+				},
+				fanfare() {
+					[
+						523,
+						659,
+						784,
+						1047
+					].forEach((f, i) => tone(f, .22, {
+						type: "triangle",
+						volume: .25,
+						at: i * .11
+					}));
+					tone(1319, .5, {
+						type: "triangle",
+						volume: .22,
+						at: .46
+					});
+				}
+			};
+		})()
 	});
 	(function main() {
-		Store.load();
+		store.load();
 		Stage.init(document.getElementById("canvas-container"));
 		Tray.init();
 		Booklet.init();
