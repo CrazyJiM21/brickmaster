@@ -2,9 +2,11 @@ import { Ease, Tween } from './tween.js';
 import { Store } from './store.js';
 import { I18n } from './i18n.js';
 import { Sfx } from './sfx.js';
+import { Stage } from './stage.js';
+import { Fx } from './fx.js';
 
 // Remove each bridge when its last classic consumer migrates (see docs/BUILD.md).
-Object.assign(globalThis, { Ease, Tween, I18n, Sfx, Store });
+Object.assign(globalThis, { Ease, Tween, I18n, Sfx, Store, Stage, Fx });
 
 /*
  * Entry point: starts every module and runs the frame loop.
@@ -58,7 +60,7 @@ Object.assign(globalThis, { Ease, Tween, I18n, Sfx, Store });
         Drag.tick();
         Stage.update();
         Booklet.tick();
-        Stage.render();
+        Stage.render(Tray.render);
     }
     requestAnimationFrame(frame);
 })();

@@ -1,7 +1,11 @@
+import { PALETTE } from './data.js';
+import { THREE, Pieces } from './engine.js';
+import { Stage } from './stage.js';
+
 /*
  * Fx: short-lived visual effects in the build area. For now, the brick confetti on completion.
  */
-const Fx = (() => {
+export const Fx = (() => {
     const GRAVITY = 260;
     const LIFETIME = 3.2;
     const geometry = new THREE.BoxGeometry(2.4, 2.4, 2.4);

@@ -1,3 +1,7 @@
+import { CFG } from './data.js';
+import { THREE, OrbitControls, Pieces } from './engine.js';
+import { Ease, Tween } from './tween.js';
+
 /*
  * Stage: the 3D build area.
  *   - owns the WebGL renderer, the main camera and the orbit controls
@@ -5,7 +9,7 @@
  *   - converts pointer positions into grid cells
  *   - draws the frame in three passes: build area, tray, then the piece being dragged on top
  */
-const Stage = (() => {
+export const Stage = (() => {
     const C = CFG.CELL;
     const HALF = CFG.GRID_CELLS / 2;
     const SIZE = CFG.GRID_CELLS * C;
@@ -45,7 +49,7 @@ const Stage = (() => {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
 
-        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(HOME_TARGET);
         controls.maxPolarAngle = Math.PI / 2 - 0.04;
         controls.minDistance = 40;
@@ -288,7 +292,7 @@ const Stage = (() => {
         controls.update();
     }
 
-    function render() {
+    function render(renderTray) {
         const { w, h } = view;
         renderer.setScissorTest(false);
         renderer.setViewport(0, 0, w, h);
@@ -296,7 +300,7 @@ const Stage = (() => {
         renderer.clear();
         renderer.render(scene, camera);
 
-        Tray.render(renderer);
+        renderTray(renderer);
 
         if (dragGroup.children.length) {
             renderer.setViewport(0, 0, w, h);

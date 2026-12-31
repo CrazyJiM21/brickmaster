@@ -59,7 +59,7 @@
 	// brickmaster2/js/model-core.mjs
 	var config = CFG;
 	var shapes = SHAPES;
-	PALETTE;
+	var palette = PALETTE;
 	var { dims, cellsOf, studLinks, fromLayers, planSteps } = Pieces;
 	// brickmaster2/js/data.js
 	var english = LANG_EN;
@@ -177,151 +177,532 @@
 		SHAPES: shapes,
 		SCHEMES
 	}, globalThis);
+	// brickmaster2/js/i18n.js
+	var I18n = (() => {
+		const language = () => Store.data.settings.language === "ru" ? "ru" : "en";
+		function t(key, params = {}) {
+			return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
+		}
+		function translate(root = document) {
+			root.querySelectorAll("[data-text]").forEach((el) => {
+				el.textContent = t(el.dataset.text);
+			});
+			root.querySelectorAll("[data-title]").forEach((el) => {
+				el.title = t(el.dataset.title);
+			});
+			root.querySelectorAll("[data-aria-label]").forEach((el) => {
+				el.setAttribute("aria-label", t(el.dataset.ariaLabel));
+			});
+		}
+		function buildName(build) {
+			if (build.name) return build.name;
+			if (build.sourceId) return t("copyName", { name: t(build.sourceId) });
+			return t("defaultName", { id: build.id });
+		}
+		return {
+			language,
+			t,
+			translate,
+			buildName
+		};
+	})();
+	// brickmaster2/js/sfx.js
+	var Sfx = (() => {
+		let ctx = null;
+		let master = null;
+		let enabled = true;
+		function context() {
+			if (!enabled) return null;
+			if (!ctx) {
+				const AudioCtx = window.AudioContext || window.webkitAudioContext;
+				if (!AudioCtx) return null;
+				ctx = new AudioCtx();
+				master = ctx.createGain();
+				master.gain.value = .35;
+				master.connect(ctx.destination);
+			}
+			if (ctx.state === "suspended") ctx.resume();
+			return ctx;
+		}
+		function tone(freq, duration, { type = "sine", volume = .3, at = 0, slideTo = null } = {}) {
+			const ac = context();
+			if (!ac) return;
+			const t0 = ac.currentTime + at;
+			const osc = ac.createOscillator();
+			const gain = ac.createGain();
+			osc.type = type;
+			osc.frequency.setValueAtTime(freq, t0);
+			if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+			gain.gain.setValueAtTime(volume, t0);
+			gain.gain.exponentialRampToValueAtTime(.001, t0 + duration);
+			osc.connect(gain);
+			gain.connect(master);
+			osc.start(t0);
+			osc.stop(t0 + duration + .02);
+		}
+		function noise(duration, { volume = .3, at = 0, freq = 3e3 } = {}) {
+			const ac = context();
+			if (!ac) return;
+			const t0 = ac.currentTime + at;
+			const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
+			const data = buffer.getChannelData(0);
+			for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+			const source = ac.createBufferSource();
+			source.buffer = buffer;
+			const filter = ac.createBiquadFilter();
+			filter.type = "bandpass";
+			filter.frequency.value = freq;
+			const gain = ac.createGain();
+			gain.gain.value = volume;
+			source.connect(filter);
+			filter.connect(gain);
+			gain.connect(master);
+			source.start(t0);
+		}
+		return {
+			unlock: context,
+			setEnabled(on) {
+				enabled = on;
+			},
+			click() {
+				noise(.035, {
+					volume: .5,
+					freq: 2600 + Math.random() * 1200
+				});
+				tone(1100 + Math.random() * 300, .05, {
+					type: "square",
+					volume: .08
+				});
+			},
+			tick() {
+				noise(.03, {
+					volume: .22,
+					freq: 1800 + Math.random() * 1500
+				});
+			},
+			pick() {
+				tone(620, .06, {
+					volume: .12,
+					slideTo: 880
+				});
+			},
+			miss() {
+				tone(170, .2, {
+					type: "triangle",
+					volume: .3,
+					slideTo: 80
+				});
+			},
+			step() {
+				tone(660, .12, { volume: .18 });
+				tone(990, .18, {
+					volume: .18,
+					at: .09
+				});
+			},
+			fanfare() {
+				[
+					523,
+					659,
+					784,
+					1047
+				].forEach((f, i) => tone(f, .22, {
+					type: "triangle",
+					volume: .25,
+					at: i * .11
+				}));
+				tone(1319, .5, {
+					type: "triangle",
+					volume: .22,
+					at: .46
+				});
+			}
+		};
+	})();
+	// brickmaster2/js/engine.js
+	var engine = globalThis.THREE;
+	var { OrbitControls } = engine;
+	var pieces = Pieces;
+	// brickmaster2/js/stage.js
+	var Stage = (() => {
+		const C = config.CELL;
+		const HALF = config.GRID_CELLS / 2;
+		const SIZE = config.GRID_CELLS * C;
+		const THEMES = {
+			dark: {
+				background: 592139,
+				plate: 2894899
+			},
+			light: {
+				background: 0xf4f4f5,
+				plate: 0xa8a8ad
+			}
+		};
+		const VIEW_DIRECTION = new engine.Vector3(.5, .58, .8).normalize();
+		const HOME_TARGET = new engine.Vector3(0, 10, 0);
+		const HOME_RADIUS = 110;
+		let scene, camera, renderer, controls, raycaster, host;
+		const view = {
+			w: 1,
+			h: 1
+		};
+		let plateMaterial, studMaterial;
+		const dragScene = new engine.Scene();
+		const dragGroup = new engine.Group();
+		const placed = [];
+		const occupancy = /* @__PURE__ */ new Map();
+		const rayTargets = [];
+		const insets = {
+			left: 0,
+			right: 0,
+			top: 0,
+			bottom: 0
+		};
+		const ndc = new engine.Vector2();
+		let theme = THEMES.dark;
+		let cameraTween = null;
+		function init(container) {
+			host = container;
+			scene = new engine.Scene();
+			camera = new engine.PerspectiveCamera(45, 1, 1, 5e3);
+			camera.position.copy(HOME_TARGET).addScaledVector(VIEW_DIRECTION, 400);
+			renderer = new engine.WebGLRenderer({ antialias: true });
+			renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+			renderer.autoClear = false;
+			renderer.shadowMap.enabled = true;
+			renderer.shadowMap.type = engine.PCFSoftShadowMap;
+			container.appendChild(renderer.domElement);
+			controls = new OrbitControls(camera, renderer.domElement);
+			controls.target.copy(HOME_TARGET);
+			controls.maxPolarAngle = Math.PI / 2 - .04;
+			controls.minDistance = 40;
+			controls.maxDistance = 900;
+			controls.autoRotateSpeed = 1.6;
+			raycaster = new engine.Raycaster();
+			addLights(scene, true);
+			addLights(dragScene, false);
+			dragScene.add(dragGroup);
+			buildPlate();
+			resize();
+		}
+		function addLights(target, withShadows) {
+			target.add(new engine.AmbientLight(0xaaaaaa));
+			const sun = new engine.DirectionalLight(0xffffff, .8);
+			sun.position.set(-150, 320, 170);
+			if (withShadows) {
+				sun.castShadow = true;
+				sun.shadow.mapSize.set(2048, 2048);
+				const cam = sun.shadow.camera;
+				cam.left = -360;
+				cam.right = 360;
+				cam.top = 360;
+				cam.bottom = -360;
+				cam.near = 50;
+				cam.far = 900;
+				sun.shadow.bias = -6e-4;
+				sun.shadow.normalBias = .4;
+			}
+			target.add(sun);
+		}
+		function buildPlate() {
+			plateMaterial = new engine.MeshLambertMaterial({ color: theme.plate });
+			studMaterial = new engine.MeshLambertMaterial({ color: theme.plate });
+			const plate = new engine.Mesh(new engine.BoxGeometry(SIZE, 4, SIZE), plateMaterial);
+			plate.position.y = -2;
+			plate.receiveShadow = true;
+			scene.add(plate);
+			const studGeometry = new engine.CylinderGeometry(config.STUD_RADIUS, config.STUD_RADIUS, config.STUD_HEIGHT, 10);
+			const studs = new engine.InstancedMesh(studGeometry, studMaterial, config.GRID_CELLS * config.GRID_CELLS);
+			const matrix = new engine.Matrix4();
+			let i = 0;
+			for (let x = -HALF; x < HALF; x++) for (let z = -HALF; z < HALF; z++) {
+				matrix.makeTranslation((x + .5) * C, config.STUD_HEIGHT / 2, (z + .5) * C);
+				studs.setMatrixAt(i++, matrix);
+			}
+			studs.receiveShadow = true;
+			studs.frustumCulled = false;
+			scene.add(studs);
+			const ground = new engine.Mesh(new engine.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), new engine.MeshBasicMaterial({ visible: false }));
+			scene.add(ground);
+			rayTargets.push(ground);
+		}
+		function addPiece(p, { pop = false } = {}) {
+			const record = {
+				shape: p.shape,
+				rot: p.rot & 1,
+				x: p.x,
+				y: p.y,
+				z: p.z,
+				c: p.c
+			};
+			record.cells = pieces.cellsOf(record);
+			record.mesh = pieces.makeMesh(record.shape, record.c);
+			record.mesh.userData.piece = record;
+			pieces.applyPose(record.mesh, record);
+			scene.add(record.mesh);
+			placed.push(record);
+			rayTargets.push(record.mesh);
+			record.cells.forEach((cell) => occupancy.set(cell.join(","), record));
+			if (pop) popIn(record.mesh);
+			return record;
+		}
+		function popIn(mesh) {
+			const y = mesh.position.y;
+			Tween.add({
+				duration: 260,
+				ease: Ease.linear,
+				update: (t) => {
+					const e = Ease.outBack(t);
+					mesh.scale.set(1 + .16 * (1 - e), 1 - .2 * (1 - e), 1 + .16 * (1 - e));
+					mesh.position.y = y + 5 * (1 - Ease.outCubic(t));
+				}
+			});
+		}
+		function removePiece(record, { animate = false } = {}) {
+			const index = placed.indexOf(record);
+			if (index === -1) return;
+			placed.splice(index, 1);
+			rayTargets.splice(rayTargets.indexOf(record.mesh), 1);
+			record.cells.forEach((cell) => occupancy.delete(cell.join(",")));
+			const mesh = record.mesh;
+			if (!animate) {
+				scene.remove(mesh);
+				return;
+			}
+			Tween.add({
+				duration: 160,
+				ease: Ease.inCubic,
+				update: (e) => mesh.scale.setScalar(1 - e),
+				done: () => scene.remove(mesh)
+			});
+		}
+		function clear() {
+			placed.forEach((record) => scene.remove(record.mesh));
+			placed.length = 0;
+			occupancy.clear();
+			rayTargets.length = 1;
+		}
+		function isFree(cells) {
+			return cells.every((cell) => !occupancy.has(cell.join(",")));
+		}
+		function setRay(clientX, clientY) {
+			ndc.set(clientX / view.w * 2 - 1, -(clientY / view.h) * 2 + 1);
+			raycaster.setFromCamera(ndc, camera);
+		}
+		function hitCell(clientX, clientY) {
+			setRay(clientX, clientY);
+			const hits = raycaster.intersectObjects(rayTargets, false);
+			if (!hits.length) return null;
+			const hit = hits[0];
+			const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new engine.Vector3(0, 1, 0);
+			const point = hit.point.clone().add(normal);
+			return {
+				point,
+				cell: {
+					x: Math.floor(point.x / C),
+					y: Math.max(0, Math.floor(point.y / C)),
+					z: Math.floor(point.z / C)
+				},
+				piece: hit.object.userData.piece || null
+			};
+		}
+		function pieceAt(clientX, clientY) {
+			setRay(clientX, clientY);
+			const hits = raycaster.intersectObjects(rayTargets, false);
+			return hits.length ? hits[0].object.userData.piece || null : null;
+		}
+		function restPlacement(hit, shape, rot, raise) {
+			const [sx, sy, sz] = pieces.dims(shape, rot);
+			const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+			const p = {
+				shape,
+				rot: rot & 1,
+				x: clamp(Math.round(hit.point.x / C - sx / 2), -HALF, HALF - sx),
+				y: hit.cell.y,
+				z: clamp(Math.round(hit.point.z / C - sz / 2), -HALF, HALF - sz)
+			};
+			if (raise) {
+				while (p.y + sy <= config.MAX_HEIGHT && !isFree(pieces.cellsOf(p))) p.y++;
+				if (p.y + sy > config.MAX_HEIGHT) return null;
+			}
+			return p;
+		}
+		function viewPlanePoint(clientX, clientY) {
+			setRay(clientX, clientY);
+			const normal = camera.getWorldDirection(new engine.Vector3());
+			const plane = new engine.Plane().setFromNormalAndCoplanarPoint(normal, controls.target);
+			return raycaster.ray.intersectPlane(plane, new engine.Vector3()) || controls.target.clone();
+		}
+		function cellPxAt(point) {
+			const direction = camera.getWorldDirection(new engine.Vector3());
+			const depth = Math.max(1, point.clone().sub(camera.position).dot(direction));
+			return C * view.h / (2 * depth * Math.tan(engine.MathUtils.degToRad(camera.fov / 2)));
+		}
+		function moveCamera(toPosition, toTarget, instant) {
+			Tween.cancel(cameraTween);
+			if (instant) {
+				camera.position.copy(toPosition);
+				controls.target.copy(toTarget);
+				return;
+			}
+			const fromPosition = camera.position.clone();
+			const fromTarget = controls.target.clone();
+			cameraTween = Tween.add({
+				duration: 600,
+				ease: Ease.inOutCubic,
+				update: (e) => {
+					camera.position.lerpVectors(fromPosition, toPosition, e);
+					controls.target.lerpVectors(fromTarget, toTarget, e);
+				}
+			});
+		}
+		function frame(center, radius, instant = false) {
+			const { w, h } = view;
+			const tanHalf = Math.tan(engine.MathUtils.degToRad(camera.fov / 2));
+			const vertical = Math.atan(tanHalf * Math.max(80, h - insets.top - insets.bottom) / h);
+			const horizontal = Math.atan(tanHalf * Math.max(80, w - insets.left - insets.right) / h);
+			const distance = Math.max(110, radius / Math.sin(Math.min(vertical, horizontal)) * 1.3);
+			moveCamera(center.clone().add(VIEW_DIRECTION.clone().multiplyScalar(distance)), center.clone(), instant);
+		}
+		function home(instant = false) {
+			frame(HOME_TARGET, HOME_RADIUS, instant);
+		}
+		function setInsets(next) {
+			Object.assign(insets, {
+				left: 0,
+				right: 0,
+				top: 0,
+				bottom: 0
+			}, next);
+			resize();
+		}
+		function resize() {
+			const w = view.w = Math.max(1, host.clientWidth), h = view.h = Math.max(1, host.clientHeight);
+			camera.aspect = w / h;
+			camera.setViewOffset(w, h, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, w, h);
+			camera.updateProjectionMatrix();
+			renderer.setSize(w, h);
+		}
+		function setTheme(dark) {
+			theme = dark ? THEMES.dark : THEMES.light;
+			plateMaterial.color.set(theme.plate);
+			studMaterial.color.set(theme.plate);
+		}
+		function update() {
+			controls.update();
+		}
+		function render(renderTray) {
+			const { w, h } = view;
+			renderer.setScissorTest(false);
+			renderer.setViewport(0, 0, w, h);
+			renderer.setClearColor(theme.background, 1);
+			renderer.clear();
+			renderer.render(scene, camera);
+			renderTray(renderer);
+			if (dragGroup.children.length) {
+				renderer.setViewport(0, 0, w, h);
+				renderer.clearDepth();
+				renderer.render(dragScene, camera);
+			}
+		}
+		return {
+			init,
+			update,
+			render,
+			resize,
+			setInsets,
+			setTheme,
+			frame,
+			home,
+			addPiece,
+			removePiece,
+			clear,
+			isFree,
+			hitCell,
+			pieceAt,
+			restPlacement,
+			viewPlanePoint,
+			cellPxAt,
+			dragGroup,
+			view,
+			pieces: () => placed,
+			ray: () => raycaster.ray,
+			get scene() {
+				return scene;
+			},
+			get camera() {
+				return camera;
+			},
+			get controls() {
+				return controls;
+			},
+			get canvas() {
+				return renderer.domElement;
+			}
+		};
+	})();
+	// brickmaster2/js/fx.js
+	var Fx = (() => {
+		const GRAVITY = 260;
+		const LIFETIME = 3.2;
+		const geometry = new engine.BoxGeometry(2.4, 2.4, 2.4);
+		const particles = [];
+		function confetti(center, count = 70) {
+			for (let i = 0; i < count; i++) {
+				const color = palette[Math.floor(Math.random() * palette.length)];
+				const mesh = new engine.Mesh(geometry, pieces.material(color));
+				mesh.position.copy(center);
+				const angle = Math.random() * Math.PI * 2;
+				const speed = 25 + Math.random() * 70;
+				particles.push({
+					mesh,
+					age: 0,
+					velocity: new engine.Vector3(Math.cos(angle) * speed, 90 + Math.random() * 120, Math.sin(angle) * speed),
+					spin: new engine.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4)
+				});
+				Stage.scene.add(mesh);
+			}
+		}
+		function tick(dt) {
+			for (let i = particles.length - 1; i >= 0; i--) {
+				const p = particles[i];
+				p.age += dt;
+				if (p.age >= LIFETIME) {
+					Stage.scene.remove(p.mesh);
+					particles.splice(i, 1);
+					continue;
+				}
+				if (p.mesh.position.y <= 1.2 && p.velocity.y <= 0) p.mesh.position.y = 1.2;
+				else {
+					p.velocity.y -= GRAVITY * dt;
+					p.mesh.position.addScaledVector(p.velocity, dt);
+					p.mesh.rotation.x += p.spin.x * dt;
+					p.mesh.rotation.y += p.spin.y * dt;
+					p.mesh.rotation.z += p.spin.z * dt;
+				}
+				const fade = Math.min(1, (LIFETIME - p.age) / .4);
+				p.mesh.scale.setScalar(fade);
+			}
+		}
+		function clear() {
+			particles.forEach((p) => Stage.scene.remove(p.mesh));
+			particles.length = 0;
+		}
+		return {
+			confetti,
+			tick,
+			clear
+		};
+	})();
 	// brickmaster2/js/main.js
 	Object.assign(globalThis, {
 		Ease,
 		Tween,
-		I18n: (() => {
-			const language = () => Store.data.settings.language === "ru" ? "ru" : "en";
-			function t(key, params = {}) {
-				return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
-			}
-			function translate(root = document) {
-				root.querySelectorAll("[data-text]").forEach((el) => {
-					el.textContent = t(el.dataset.text);
-				});
-				root.querySelectorAll("[data-title]").forEach((el) => {
-					el.title = t(el.dataset.title);
-				});
-				root.querySelectorAll("[data-aria-label]").forEach((el) => {
-					el.setAttribute("aria-label", t(el.dataset.ariaLabel));
-				});
-			}
-			function buildName(build) {
-				if (build.name) return build.name;
-				if (build.sourceId) return t("copyName", { name: t(build.sourceId) });
-				return t("defaultName", { id: build.id });
-			}
-			return {
-				language,
-				t,
-				translate,
-				buildName
-			};
-		})(),
-		Sfx: (() => {
-			let ctx = null;
-			let master = null;
-			let enabled = true;
-			function context() {
-				if (!enabled) return null;
-				if (!ctx) {
-					const AudioCtx = window.AudioContext || window.webkitAudioContext;
-					if (!AudioCtx) return null;
-					ctx = new AudioCtx();
-					master = ctx.createGain();
-					master.gain.value = .35;
-					master.connect(ctx.destination);
-				}
-				if (ctx.state === "suspended") ctx.resume();
-				return ctx;
-			}
-			function tone(freq, duration, { type = "sine", volume = .3, at = 0, slideTo = null } = {}) {
-				const ac = context();
-				if (!ac) return;
-				const t0 = ac.currentTime + at;
-				const osc = ac.createOscillator();
-				const gain = ac.createGain();
-				osc.type = type;
-				osc.frequency.setValueAtTime(freq, t0);
-				if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
-				gain.gain.setValueAtTime(volume, t0);
-				gain.gain.exponentialRampToValueAtTime(.001, t0 + duration);
-				osc.connect(gain);
-				gain.connect(master);
-				osc.start(t0);
-				osc.stop(t0 + duration + .02);
-			}
-			function noise(duration, { volume = .3, at = 0, freq = 3e3 } = {}) {
-				const ac = context();
-				if (!ac) return;
-				const t0 = ac.currentTime + at;
-				const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
-				const data = buffer.getChannelData(0);
-				for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-				const source = ac.createBufferSource();
-				source.buffer = buffer;
-				const filter = ac.createBiquadFilter();
-				filter.type = "bandpass";
-				filter.frequency.value = freq;
-				const gain = ac.createGain();
-				gain.gain.value = volume;
-				source.connect(filter);
-				filter.connect(gain);
-				gain.connect(master);
-				source.start(t0);
-			}
-			return {
-				unlock: context,
-				setEnabled(on) {
-					enabled = on;
-				},
-				click() {
-					noise(.035, {
-						volume: .5,
-						freq: 2600 + Math.random() * 1200
-					});
-					tone(1100 + Math.random() * 300, .05, {
-						type: "square",
-						volume: .08
-					});
-				},
-				tick() {
-					noise(.03, {
-						volume: .22,
-						freq: 1800 + Math.random() * 1500
-					});
-				},
-				pick() {
-					tone(620, .06, {
-						volume: .12,
-						slideTo: 880
-					});
-				},
-				miss() {
-					tone(170, .2, {
-						type: "triangle",
-						volume: .3,
-						slideTo: 80
-					});
-				},
-				step() {
-					tone(660, .12, { volume: .18 });
-					tone(990, .18, {
-						volume: .18,
-						at: .09
-					});
-				},
-				fanfare() {
-					[
-						523,
-						659,
-						784,
-						1047
-					].forEach((f, i) => tone(f, .22, {
-						type: "triangle",
-						volume: .25,
-						at: i * .11
-					}));
-					tone(1319, .5, {
-						type: "triangle",
-						volume: .22,
-						at: .46
-					});
-				}
-			};
-		})(),
-		Store
+		I18n,
+		Sfx,
+		Store,
+		Stage,
+		Fx
 	});
 	(function main() {
 		Store.load();
@@ -351,7 +732,7 @@
 			Drag.tick();
 			Stage.update();
 			Booklet.tick();
-			Stage.render();
+			Stage.render(Tray.render);
 		}
 		requestAnimationFrame(frame);
 	})();
