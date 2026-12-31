@@ -1,11 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
-const { source, catalog, Pieces } = require('./model');
+const { generatedData, CFG } = require('./model-runtime');
+const { catalog, Pieces } = require('./model');
 
-const { CFG, SCHEMES, LANG_EN, LANG_RU } = vm.runInNewContext(
-    ['js/config', 'js/schemes', 'lang/en', 'lang/ru'].map(source).join('\n') +
-    '\n;({ CFG, SCHEMES, LANG_EN, LANG_RU })');
+const { SCHEMES, LANG_EN, LANG_RU } = generatedData();
 const { entries, errors } = catalog();
 assert.deepEqual(errors, []);
 const orders = new Map(entries.map(({ model }) => [model.id, model.order]));

@@ -1,9 +1,8 @@
 const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const { source, catalog, analyze, Pieces } = require('./model');
+const { generatedData } = require('./model-runtime');
+const { catalog, analyze, Pieces } = require('./model');
 const convert = require('./convert-model');
-const { SCHEMES, LANG_EN, LANG_RU } = vm.runInNewContext(
-    ['js/schemes', 'lang/en', 'lang/ru'].map(source).join('\n') + '\n;({ SCHEMES, LANG_EN, LANG_RU })');
+const { SCHEMES, LANG_EN, LANG_RU } = generatedData();
 const { entries, errors } = catalog();
 assert.deepEqual(errors, []);
 assert.equal(Object.values(SCHEMES).flat().length, entries.length);

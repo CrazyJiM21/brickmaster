@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { source } = require('./model');
+const { source } = require('./model-runtime');
 const { legacy, current } = require('./fixtures/saves.json');
 
 const key = 'brickmaster.save.v1';

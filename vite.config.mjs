@@ -23,7 +23,7 @@ function stage(root, production) {
 
     // Vite processes the module entry, stylesheet and font URLs. Classic scripts
     // must keep their lexical globals and execute synchronously before main.
-    for (const file of ['js/main.js', 'js/tween.js', 'css/style.css', 'vendor/latin.woff2', 'vendor/cyrillic.woff2']) {
+    for (const file of ['js/main.js', 'js/model-core.mjs', 'js/tween.js', 'css/style.css', 'vendor/latin.woff2', 'vendor/cyrillic.woff2']) {
         copy(join(project, 'brickmaster2', file), 'brickmaster2/' + file);
     }
     for (const name of ['three', 'inter']) {

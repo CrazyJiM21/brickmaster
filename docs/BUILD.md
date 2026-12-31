@@ -54,3 +54,11 @@ tools/build-disk.mjs собирает brickmaster2/disk.js в формате IIF
 - При изменении списка модулей или ресурсов сверить staging в vite.config.mjs. В Network проверить единственную игровую точку входа, отсутствие внешних запросов и загрузку обоих шрифтов после смены языка. Клиент Vite в dev загружается отдельно.
 
 Команды сборки не меняют GitHub Pages. Публикация из main / остаётся отдельным процессом.
+
+## Контракт моделей после R04
+
+- В index.html сохранить порядок классических config.js → pieces.js до точки входа. Для будущих импортов R05 адаптер js/model-core.mjs читает их лексические переменные. Он экспортирует CFG (включая GRID_CELLS, MAX_HEIGHT и STEP_SIZE), SHAPES, PALETTE и функции dims, cellsOf, studLinks, fromLayers, planSteps. Пока игровые потребители классические. Рендер остаётся в Pieces.
+- tools/model-runtime.js читает те же два файла целиком относительно brickmaster2 и запускает их в пустом контексте vm. В Node доступны только перечисленные операции Pieces. tools/model.js использует их для анализа и каталога, от которых зависят validate-model, convert-model, build-models и тесты. test-saves отдельно исполняет config и store с имитацией хранилища. Запуск node tools/test-model-core.mjs проверяет оба адаптера без установки пакетов.
+- preview-model проверяет JSON в Node, затем передаёт те же исходники и vendor/three.min.js браузеру. Только этому этапу нужны WebGL и Chrome (путь можно задать через CHROME_BIN).
+- build-models читает models по уровням CFG.STEP_SIZE и UI-префиксы lang/en.js и lang/ru.js до строки с четырьмя пробелами и // Generated model names. Сохранить JSON с двойными кавычками и запятой перед маркером. Затем генератор пишет js/schemes.js и оба блока имён. test-models и test-catalog вызывают generatedData() для сверки выходов. В игре их читают UI, Puzzle и I18n.
+- Штампы требуют уже имеющихся локальных ресурсов, включая отслеживаемый disk.js. Генератор не запускает сборщик и не исполняет бандл. Если менялись также модули, после генерации выполнить npm run disk:build для окончательных штампов, затем проверки и веб-сборку. В index.html сохранить двойные кавычки href/src и один тег disk.js. Регулярные выражения staging ожидают пути brickmaster2/css/style.css и brickmaster2/{js,lang,vendor}/имя.js с необязательным ?v= и строчными hex-цифрами. BASE_URL задаёт только базовый путь Vite.

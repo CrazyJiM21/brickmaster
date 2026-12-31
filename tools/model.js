@@ -1,11 +1,7 @@
 // Run the game's actual grid parser and step planner without a DOM or WebGL.
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-const root = path.resolve(__dirname, '..');
-const source = file => fs.readFileSync(path.join(root, 'brickmaster2', file + '.js'), 'utf8');
-const { CFG, Pieces, SHAPES, PALETTE } = vm.runInNewContext(
-    source('js/config') + '\n' + source('js/pieces') + '\n;({ CFG, Pieces, SHAPES, PALETTE })');
+const { root, source, CFG, Pieces, SHAPES, PALETTE } = require('./model-runtime');
 const tiers = Object.keys(CFG.STEP_SIZE);
 const models = path.join(root, 'models');
 const files = () => tiers.flatMap(tier => fs.readdirSync(path.join(models, tier)).sort()

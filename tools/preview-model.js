@@ -4,7 +4,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawnSync } = require('node:child_process');
-const { analyze, source, read, root } = require('./model');
+const { coreSource, root } = require('./model-runtime');
+const { analyze, read } = require('./model');
 
 function render(pieces) {
     const scene = new THREE.Scene();
@@ -79,7 +80,7 @@ function preview(file, out) {
     const engine = pathToFileURL(path.join(root, 'brickmaster2/vendor/three.min.js'));
     const three = '<script src="' + engine.href + '"></script>';
     const page = '<!doctype html><meta charset="utf-8"><body>' + three + '<script>\n' +
-        source('js/config') + '\n' + source('js/pieces') + '\n(' + render.toString() + ')(' +
+        coreSource + '\n(' + render.toString() + ')(' +
         JSON.stringify(pieces) + ');</script>';
     const chrome = process.env.CHROME_BIN || ({
         darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
