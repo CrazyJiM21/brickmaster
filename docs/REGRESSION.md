@@ -33,10 +33,11 @@ node tools/test-catalog.js "$copy"
 7. **G7.** В мастерской перетащить деталь мышью, повторить с touch. Для отмены в CDP после touchStart и touchMove от лотка к полю отправить Input.dispatchTouchEvent с type touchCancel и пустым touchPoints. Изменить размер окна. Проверить отсутствие установки при отмене, вращение камеры и следующий перенос. Указать, использовалась ли эмуляция.
 8. **G8.** Записать число canvas и профиль кадра в Performance. Десять раз открыть Duck и отменить на обложке. Сравнить число canvas и вызовов Stage.render за кадр, убедиться, что один перенос добавляет одну деталь.
 
-Подготовка G3 в одноразовом профиле на исходной классической версии меняет тестовые звёзды.
+Для G3 в отдельном одноразовом профиле после первой загрузки игры заменить тестовые звёзды через localStorage. После R05 Store доступен только внутри модулей.
 
 ~~~js
-for (const {id} of SCHEMES.easy.slice(0, 8)) Store.data.stars[id] = 3
-Store.save()
+const save = JSON.parse(localStorage.getItem(CFG.SAVE_KEY))
+save.stars = Object.fromEntries(SCHEMES.easy.slice(0, 8).map(({ id }) => [id, 3]))
+localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(save))
 location.reload()
 ~~~

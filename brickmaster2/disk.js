@@ -178,148 +178,6 @@
 		SHAPES: shapes,
 		SCHEMES: schemes
 	}, globalThis);
-	// brickmaster2/js/i18n.js
-	var I18n = (() => {
-		const language = () => Store.data.settings.language === "ru" ? "ru" : "en";
-		function t(key, params = {}) {
-			return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
-		}
-		function translate(root = document) {
-			root.querySelectorAll("[data-text]").forEach((el) => {
-				el.textContent = t(el.dataset.text);
-			});
-			root.querySelectorAll("[data-title]").forEach((el) => {
-				el.title = t(el.dataset.title);
-			});
-			root.querySelectorAll("[data-aria-label]").forEach((el) => {
-				el.setAttribute("aria-label", t(el.dataset.ariaLabel));
-			});
-		}
-		function buildName(build) {
-			if (build.name) return build.name;
-			if (build.sourceId) return t("copyName", { name: t(build.sourceId) });
-			return t("defaultName", { id: build.id });
-		}
-		return {
-			language,
-			t,
-			translate,
-			buildName
-		};
-	})();
-	// brickmaster2/js/sfx.js
-	var Sfx = (() => {
-		let ctx = null;
-		let master = null;
-		let enabled = true;
-		function context() {
-			if (!enabled) return null;
-			if (!ctx) {
-				const AudioCtx = window.AudioContext || window.webkitAudioContext;
-				if (!AudioCtx) return null;
-				ctx = new AudioCtx();
-				master = ctx.createGain();
-				master.gain.value = .35;
-				master.connect(ctx.destination);
-			}
-			if (ctx.state === "suspended") ctx.resume();
-			return ctx;
-		}
-		function tone(freq, duration, { type = "sine", volume = .3, at = 0, slideTo = null } = {}) {
-			const ac = context();
-			if (!ac) return;
-			const t0 = ac.currentTime + at;
-			const osc = ac.createOscillator();
-			const gain = ac.createGain();
-			osc.type = type;
-			osc.frequency.setValueAtTime(freq, t0);
-			if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
-			gain.gain.setValueAtTime(volume, t0);
-			gain.gain.exponentialRampToValueAtTime(.001, t0 + duration);
-			osc.connect(gain);
-			gain.connect(master);
-			osc.start(t0);
-			osc.stop(t0 + duration + .02);
-		}
-		function noise(duration, { volume = .3, at = 0, freq = 3e3 } = {}) {
-			const ac = context();
-			if (!ac) return;
-			const t0 = ac.currentTime + at;
-			const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
-			const data = buffer.getChannelData(0);
-			for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-			const source = ac.createBufferSource();
-			source.buffer = buffer;
-			const filter = ac.createBiquadFilter();
-			filter.type = "bandpass";
-			filter.frequency.value = freq;
-			const gain = ac.createGain();
-			gain.gain.value = volume;
-			source.connect(filter);
-			filter.connect(gain);
-			gain.connect(master);
-			source.start(t0);
-		}
-		return {
-			unlock: context,
-			setEnabled(on) {
-				enabled = on;
-			},
-			click() {
-				noise(.035, {
-					volume: .5,
-					freq: 2600 + Math.random() * 1200
-				});
-				tone(1100 + Math.random() * 300, .05, {
-					type: "square",
-					volume: .08
-				});
-			},
-			tick() {
-				noise(.03, {
-					volume: .22,
-					freq: 1800 + Math.random() * 1500
-				});
-			},
-			pick() {
-				tone(620, .06, {
-					volume: .12,
-					slideTo: 880
-				});
-			},
-			miss() {
-				tone(170, .2, {
-					type: "triangle",
-					volume: .3,
-					slideTo: 80
-				});
-			},
-			step() {
-				tone(660, .12, { volume: .18 });
-				tone(990, .18, {
-					volume: .18,
-					at: .09
-				});
-			},
-			fanfare() {
-				[
-					523,
-					659,
-					784,
-					1047
-				].forEach((f, i) => tone(f, .22, {
-					type: "triangle",
-					volume: .25,
-					at: i * .11
-				}));
-				tone(1319, .5, {
-					type: "triangle",
-					volume: .22,
-					at: .46
-				});
-			}
-		};
-	})();
 	// brickmaster2/js/engine.js
 	var engine = globalThis.THREE;
 	var { OrbitControls } = engine;
@@ -693,6 +551,148 @@
 			confetti,
 			tick,
 			clear
+		};
+	})();
+	// brickmaster2/js/i18n.js
+	var I18n = (() => {
+		const language = () => Store.data.settings.language === "ru" ? "ru" : "en";
+		function t(key, params = {}) {
+			return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
+		}
+		function translate(root = document) {
+			root.querySelectorAll("[data-text]").forEach((el) => {
+				el.textContent = t(el.dataset.text);
+			});
+			root.querySelectorAll("[data-title]").forEach((el) => {
+				el.title = t(el.dataset.title);
+			});
+			root.querySelectorAll("[data-aria-label]").forEach((el) => {
+				el.setAttribute("aria-label", t(el.dataset.ariaLabel));
+			});
+		}
+		function buildName(build) {
+			if (build.name) return build.name;
+			if (build.sourceId) return t("copyName", { name: t(build.sourceId) });
+			return t("defaultName", { id: build.id });
+		}
+		return {
+			language,
+			t,
+			translate,
+			buildName
+		};
+	})();
+	// brickmaster2/js/sfx.js
+	var Sfx = (() => {
+		let ctx = null;
+		let master = null;
+		let enabled = true;
+		function context() {
+			if (!enabled) return null;
+			if (!ctx) {
+				const AudioCtx = window.AudioContext || window.webkitAudioContext;
+				if (!AudioCtx) return null;
+				ctx = new AudioCtx();
+				master = ctx.createGain();
+				master.gain.value = .35;
+				master.connect(ctx.destination);
+			}
+			if (ctx.state === "suspended") ctx.resume();
+			return ctx;
+		}
+		function tone(freq, duration, { type = "sine", volume = .3, at = 0, slideTo = null } = {}) {
+			const ac = context();
+			if (!ac) return;
+			const t0 = ac.currentTime + at;
+			const osc = ac.createOscillator();
+			const gain = ac.createGain();
+			osc.type = type;
+			osc.frequency.setValueAtTime(freq, t0);
+			if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+			gain.gain.setValueAtTime(volume, t0);
+			gain.gain.exponentialRampToValueAtTime(.001, t0 + duration);
+			osc.connect(gain);
+			gain.connect(master);
+			osc.start(t0);
+			osc.stop(t0 + duration + .02);
+		}
+		function noise(duration, { volume = .3, at = 0, freq = 3e3 } = {}) {
+			const ac = context();
+			if (!ac) return;
+			const t0 = ac.currentTime + at;
+			const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
+			const data = buffer.getChannelData(0);
+			for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+			const source = ac.createBufferSource();
+			source.buffer = buffer;
+			const filter = ac.createBiquadFilter();
+			filter.type = "bandpass";
+			filter.frequency.value = freq;
+			const gain = ac.createGain();
+			gain.gain.value = volume;
+			source.connect(filter);
+			filter.connect(gain);
+			gain.connect(master);
+			source.start(t0);
+		}
+		return {
+			unlock: context,
+			setEnabled(on) {
+				enabled = on;
+			},
+			click() {
+				noise(.035, {
+					volume: .5,
+					freq: 2600 + Math.random() * 1200
+				});
+				tone(1100 + Math.random() * 300, .05, {
+					type: "square",
+					volume: .08
+				});
+			},
+			tick() {
+				noise(.03, {
+					volume: .22,
+					freq: 1800 + Math.random() * 1500
+				});
+			},
+			pick() {
+				tone(620, .06, {
+					volume: .12,
+					slideTo: 880
+				});
+			},
+			miss() {
+				tone(170, .2, {
+					type: "triangle",
+					volume: .3,
+					slideTo: 80
+				});
+			},
+			step() {
+				tone(660, .12, { volume: .18 });
+				tone(990, .18, {
+					volume: .18,
+					at: .09
+				});
+			},
+			fanfare() {
+				[
+					523,
+					659,
+					784,
+					1047
+				].forEach((f, i) => tone(f, .22, {
+					type: "triangle",
+					volume: .25,
+					at: i * .11
+				}));
+				tone(1319, .5, {
+					type: "triangle",
+					volume: .22,
+					at: .46
+				});
+			}
 		};
 	})();
 	// brickmaster2/js/tray.js
@@ -2190,17 +2190,262 @@
 			elapsed
 		};
 	})();
+	// brickmaster2/js/ui.js
+	var UI = (() => {
+		const TIERS = [
+			"easy",
+			"medium",
+			"hard"
+		];
+		const { t } = I18n;
+		let cover = null;
+		const byId = (id) => document.getElementById(id);
+		let tab = "easy";
+		let lastResult = null;
+		function init() {
+			byId("theme-btn").addEventListener("click", () => setTheme(!Store.data.settings.dark, true));
+			byId("sound-btn").addEventListener("click", () => setSound(!Store.data.settings.sound, true));
+			byId("library-btn").addEventListener("click", () => toggleLibrary(true));
+			byId("library-close").addEventListener("click", () => toggleLibrary(false));
+			byId("library-backdrop").addEventListener("click", () => toggleLibrary(false));
+			byId("reset-btn").addEventListener("click", () => FreeBuild.reset());
+			byId("tool-build").addEventListener("click", () => setTool("build"));
+			byId("tool-delete").addEventListener("click", () => setTool("delete"));
+			byId("rotate-btn").addEventListener("click", () => FreeBuild.rotate());
+			byId("cover-start").addEventListener("click", () => Puzzle.endCover());
+			byId("cover-cancel").addEventListener("click", () => Puzzle.exit());
+			byId("res-replay").addEventListener("click", () => {
+				if (lastResult) Puzzle.start(lastResult.tier, lastResult.id);
+			});
+			byId("res-library").addEventListener("click", () => toggleLibrary(true));
+			byId("res-free").addEventListener("click", () => Puzzle.exit());
+			byId("res-copy").addEventListener("click", () => Puzzle.editCopy());
+			TIERS.forEach((tier) => byId("tab-" + tier).addEventListener("click", () => {
+				tab = tier;
+				renderLibrary();
+			}));
+			document.addEventListener("keydown", (e) => {
+				if (e.key === "Escape") toggleLibrary(false);
+			});
+			document.addEventListener("pointerdown", () => Sfx.unlock(), { once: true });
+			byId("language-btn").addEventListener("click", () => {
+				Store.data.settings.language = I18n.language() === "en" ? "ru" : "en";
+				Store.save();
+				refreshLanguage();
+			});
+			initBuilds();
+			buildPalette();
+			setTheme(Store.data.settings.dark, false);
+			setSound(Store.data.settings.sound, false);
+			updateStars();
+			refreshLanguage();
+		}
+		function refreshLanguage() {
+			document.documentElement.lang = I18n.language();
+			I18n.translate();
+			I18n.translate(byId("build-row").content);
+			updateSettingsLabels();
+			Tray.updateLabel();
+			Booklet.refresh();
+			if (cover) showCover(cover.scheme, cover.count);
+			if (!byId("results").hidden) renderResultText(lastResult);
+			if (!byId("library").hidden) renderLibrary();
+			if (byId("builds").open) renderBuilds();
+			layoutView();
+		}
+		function initBuilds() {
+			const dialog = byId("builds");
+			byId("builds-btn").addEventListener("click", () => {
+				renderBuilds();
+				dialog.showModal();
+				byId("build-list").querySelector(".current").scrollIntoView({ block: "nearest" });
+			});
+			byId("builds-close").addEventListener("click", () => dialog.close());
+			dialog.addEventListener("click", (e) => {
+				if (e.target !== dialog) return;
+				const rect = dialog.getBoundingClientRect();
+				if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
+			});
+			byId("build-new").addEventListener("click", () => {
+				Store.createBuild();
+				dialog.close();
+				FreeBuild.enter();
+			});
+		}
+		function renderBuilds() {
+			const list = byId("build-list");
+			list.replaceChildren();
+			for (const build of Store.data.builds) {
+				const row = byId("build-row").content.firstElementChild.cloneNode(true);
+				const current = build.id === Store.data.activeBuildId;
+				row.classList.toggle("current", current);
+				const name = row.querySelector("strong");
+				name.textContent = I18n.buildName(build);
+				row.querySelector("small").textContent = t("count", { n: build.pieces.length });
+				const open = row.querySelector(".build-open");
+				if (current) {
+					open.textContent = t("current");
+					open.disabled = true;
+				}
+				open.addEventListener("click", () => {
+					Store.openBuild(build.id);
+					byId("builds").close();
+					FreeBuild.enter();
+				});
+				row.querySelector(".build-rename").addEventListener("click", () => {
+					Store.renameBuild(build.id, prompt(t("buildName"), I18n.buildName(build)));
+					name.textContent = I18n.buildName(build);
+				});
+				list.appendChild(row);
+			}
+		}
+		function setMode(mode) {
+			document.body.dataset.mode = mode;
+		}
+		function layoutView() {
+			const insets = Tray.viewInsets();
+			insets.top = byId("top-bar").getBoundingClientRect().bottom;
+			const booklet = byId("booklet");
+			if (!booklet.hidden) {
+				const box = booklet.getBoundingClientRect();
+				if (box.width > window.innerWidth * .6) insets.top = box.bottom;
+				else insets.left = box.right;
+			}
+			Stage.setInsets(insets);
+		}
+		function updateSettingsLabels() {
+			const { dark, sound } = Store.data.settings;
+			byId("theme-btn").title = byId("theme-text").textContent = t(dark ? "light" : "dark");
+			byId("sound-btn").title = t(sound ? "soundOn" : "soundOff");
+		}
+		function setTheme(dark, persist) {
+			document.body.classList.toggle("light-theme", !dark);
+			byId("theme-icon").textContent = dark ? "☀️" : "🌙";
+			Stage.setTheme(dark);
+			Tray.setTheme(dark);
+			Booklet.setTheme(dark);
+			if (persist) {
+				Store.data.settings.dark = dark;
+				Store.save();
+				updateSettingsLabels();
+			}
+		}
+		function setSound(on, persist) {
+			Sfx.setEnabled(on);
+			byId("sound-btn").textContent = on ? "🔊" : "🔇";
+			if (persist) {
+				Store.data.settings.sound = on;
+				Store.save();
+				updateSettingsLabels();
+			}
+		}
+		function updateStars() {
+			byId("star-total").textContent = Store.totalStars();
+		}
+		function buildPalette() {
+			const palette$1 = byId("palette");
+			palette.forEach((c) => {
+				const swatch = document.createElement("button");
+				swatch.className = "color-btn" + (c === FreeBuild.color() ? " active" : "");
+				swatch.style.backgroundColor = c;
+				swatch.title = c;
+				swatch.addEventListener("click", () => {
+					palette$1.querySelectorAll(".color-btn").forEach((b) => b.classList.toggle("active", b === swatch));
+					FreeBuild.setColor(c);
+				});
+				palette$1.appendChild(swatch);
+			});
+		}
+		function setTool(tool) {
+			FreeBuild.setTool(tool);
+			byId("tool-build").classList.toggle("is-build", tool === "build");
+			byId("tool-delete").classList.toggle("is-delete", tool === "delete");
+			document.body.classList.toggle("deleting", tool === "delete");
+		}
+		function toggleLibrary(open) {
+			byId("library").hidden = !open;
+			byId("library-backdrop").hidden = !open;
+			if (open) renderLibrary();
+		}
+		function renderLibrary() {
+			const total = Store.totalStars();
+			TIERS.forEach((tier) => {
+				const button = byId("tab-" + tier);
+				button.classList.toggle("active", tier === tab);
+				button.textContent = (total < config.UNLOCK_STARS[tier] ? "🔒 " : "") + t(tier);
+			});
+			const missing = config.UNLOCK_STARS[tab] - total;
+			const locked = missing > 0;
+			const note = byId("library-lock");
+			note.hidden = !locked;
+			note.textContent = t("locked", {
+				n: missing,
+				tier: t(tab)
+			});
+			const grid = byId("library-grid");
+			grid.innerHTML = "";
+			schemes[tab].forEach((scheme) => {
+				const stars = Store.starsFor(scheme.id);
+				const card = document.createElement("button");
+				card.className = "bp-card" + (locked ? " locked" : "");
+				card.disabled = locked;
+				card.innerHTML = `<span class="bp-icon">${scheme.icon}</span><span class="bp-name">${t(scheme.id)}</span><span class="bp-count">${t("count", { n: pieces.countFor(scheme) })}</span><span class="bp-stars">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></span>`;
+				card.addEventListener("click", () => {
+					toggleLibrary(false);
+					Puzzle.start(tab, scheme.id);
+				});
+				grid.appendChild(card);
+			});
+		}
+		function showCover(scheme, pieceCount) {
+			cover = {
+				scheme,
+				count: pieceCount
+			};
+			byId("cover-icon").textContent = scheme.icon;
+			byId("cover-name").textContent = t(scheme.id);
+			byId("cover-count").textContent = t("count", { n: pieceCount });
+			byId("cover").hidden = false;
+		}
+		function hideCover() {
+			cover = null;
+			byId("cover").hidden = true;
+		}
+		function showResults(result) {
+			lastResult = result;
+			renderResultText(result);
+			const stars = byId("res-stars").children;
+			for (let i = 0; i < stars.length; i++) {
+				stars[i].classList.remove("on");
+				if (i < result.stars) setTimeout(() => stars[i].classList.add("on"), 250 + i * 260);
+			}
+			byId("results").hidden = false;
+			updateStars();
+		}
+		function renderResultText(result) {
+			byId("res-title").textContent = t("complete", { name: t(result.id) });
+			const row = (ok, text, detail) => `<li class="${ok ? "ok" : ""}"><b>${ok ? "★" : "☆"}</b><span>${text}</span><em>${detail}</em></li>`;
+			const missText = t("misses", { n: result.misses });
+			byId("res-list").innerHTML = row(true, t("built"), "") + row(result.clean, t("clean", { n: config.MAX_MISSES_FOR_STAR }), result.hintUsed ? t("hintUsed", { misses: missText }) : missText) + row(result.fast, t("fast", { time: Booklet.formatTime(result.par) }), Booklet.formatTime(result.time));
+			const unlock = byId("res-unlock");
+			unlock.hidden = !result.unlocked;
+			if (result.unlocked) unlock.textContent = t("unlocked", { tier: t(result.unlocked) });
+		}
+		function hideResults() {
+			byId("results").hidden = true;
+		}
+		return {
+			init,
+			setMode,
+			layoutView,
+			setTool,
+			showCover,
+			hideCover,
+			showResults,
+			hideResults
+		};
+	})();
 	// brickmaster2/js/main.js
-	Object.assign(globalThis, {
-		I18n,
-		Sfx,
-		Store,
-		Stage,
-		Tray,
-		Booklet,
-		FreeBuild,
-		Puzzle
-	});
 	(function main() {
 		Store.load();
 		Stage.init(document.getElementById("canvas-container"));
