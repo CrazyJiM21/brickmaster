@@ -56,21 +56,133 @@
 			tick
 		};
 	})();
-	CFG;
-	SHAPES;
+	// brickmaster2/js/model-core.mjs
+	var config = CFG;
+	var shapes = SHAPES;
 	PALETTE;
 	var { dims, cellsOf, studLinks, fromLayers, planSteps } = Pieces;
 	// brickmaster2/js/data.js
 	var english = LANG_EN;
 	var russian = LANG_RU;
-	SCHEMES;
-	var store = Store;
+	// brickmaster2/js/store-core.mjs
+	function createStore({ CFG, SHAPES, SCHEMES }, environment) {
+		const data = {
+			stars: {},
+			best: {},
+			builds: [],
+			activeBuildId: null,
+			settings: {
+				dark: true,
+				sound: true,
+				language: "en"
+			}
+		};
+		function validPieces(pieces) {
+			return Array.isArray(pieces) ? pieces.filter((p) => p && SHAPES[p.shape]) : [];
+		}
+		function load() {
+			let saved;
+			try {
+				saved = JSON.parse(environment.localStorage.getItem(CFG.SAVE_KEY) || "null") || {};
+			} catch (err) {
+				environment.console.warn("BrickMaster: could not read the save, starting fresh", err);
+				data.builds = [{
+					id: 1,
+					name: null,
+					pieces: []
+				}];
+				data.activeBuildId = 1;
+				return;
+			}
+			Object.assign(data.stars, saved.stars);
+			Object.assign(data.best, saved.best);
+			Object.assign(data.settings, saved.settings);
+			const migrated = Array.isArray(saved.builds);
+			data.builds = migrated ? saved.builds.filter((b) => b && Number.isSafeInteger(b.id)).map((b) => ({
+				id: b.id,
+				name: b.name || null,
+				sourceId: b.sourceId,
+				pieces: validPieces(b.pieces)
+			})) : [];
+			if (!data.builds.length) {
+				createBuild(null, migrated ? [] : validPieces(saved.sandbox));
+				return;
+			}
+			data.activeBuildId = saved.activeBuildId;
+			if (!activeBuild()) openBuild(data.builds[0].id);
+		}
+		function activeBuild() {
+			return data.builds.find((b) => b.id === data.activeBuildId);
+		}
+		function openBuild(id) {
+			data.activeBuildId = id;
+			save();
+		}
+		function createBuild(sourceId = null, pieces = []) {
+			const id = data.builds.reduce((max, b) => Math.max(max, b.id), 0) + 1;
+			data.builds.push({
+				id,
+				name: null,
+				sourceId,
+				pieces
+			});
+			openBuild(id);
+		}
+		function renameBuild(id, name) {
+			const build = data.builds.find((b) => b.id === id);
+			if (!build || !name || !name.trim()) return;
+			build.name = name.trim();
+			save();
+		}
+		function savePieces(pieces) {
+			activeBuild().pieces = pieces;
+			save();
+		}
+		function save() {
+			try {
+				environment.localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(data));
+			} catch (err) {
+				environment.console.warn("BrickMaster: could not save progress", err);
+			}
+		}
+		function totalStars() {
+			return Object.values(SCHEMES).reduce((sum, sets) => sum + sets.reduce((tierSum, scheme) => tierSum + (data.stars[scheme.id] || 0), 0), 0);
+		}
+		function record(id, stars, time, misses) {
+			if (stars > (data.stars[id] || 0)) data.stars[id] = stars;
+			const best = data.best[id];
+			if (!best || time < best.time) data.best[id] = {
+				time,
+				misses
+			};
+			save();
+		}
+		return {
+			data,
+			load,
+			save,
+			activeBuild,
+			openBuild,
+			createBuild,
+			renameBuild,
+			savePieces,
+			totalStars,
+			record,
+			starsFor: (id) => data.stars[id] || 0
+		};
+	}
+	// brickmaster2/js/store.js
+	var Store = createStore({
+		CFG: config,
+		SHAPES: shapes,
+		SCHEMES
+	}, globalThis);
 	// brickmaster2/js/main.js
 	Object.assign(globalThis, {
 		Ease,
 		Tween,
 		I18n: (() => {
-			const language = () => store.data.settings.language === "ru" ? "ru" : "en";
+			const language = () => Store.data.settings.language === "ru" ? "ru" : "en";
 			function t(key, params = {}) {
 				return ((language() === "ru" ? russian : english)[key] ?? english[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name]);
 			}
@@ -208,10 +320,11 @@
 					});
 				}
 			};
-		})()
+		})(),
+		Store
 	});
 	(function main() {
-		store.load();
+		Store.load();
 		Stage.init(document.getElementById("canvas-container"));
 		Tray.init();
 		Booklet.init();

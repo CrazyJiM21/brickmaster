@@ -1,4 +1,5 @@
-import { LANG_EN, LANG_RU, Store } from './data.js';
+import { LANG_EN, LANG_RU } from './data.js';
+import { Store } from './store.js';
 
 export const I18n = (() => {
     const language = () => Store.data.settings.language === 'ru' ? 'ru' : 'en';
