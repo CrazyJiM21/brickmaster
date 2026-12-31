@@ -30,7 +30,7 @@ const Tray = (() => {
     let cross = 100, visible = 100, along = 100, scroll = 0;
     let glide = null, wheelTarget = null, wheelTime = 0, gesture = null;
     let background = BACKGROUNDS.dark;
-    let freeRot = 0;
+    let freeAngle = 0, turnTween = null;
     let fillToken = 0;                    // invalidates animations of a previous fill
     let slideId = 0;                      // the latest closing-up slide; an older one stops
 
@@ -318,7 +318,8 @@ const Tray = (() => {
     function fillFree(color, rot) {
         clear();
         mode = 'free';
-        freeRot = rot & 1;
+        Tween.cancel(turnTween);
+        freeAngle = (rot & 1) * Math.PI / 2;
         measure();
         items = FREE_TRAY_ORDER.map(shape => ({ shape, color, taken: false }));
         flow();
@@ -326,13 +327,13 @@ const Tray = (() => {
         items.forEach((it, i) => {
             const mesh = Pieces.makeMesh(it.shape, it.color, 'tray');
             mesh.position.copy(it.home);
-            mesh.rotation.y = freeRot ? Math.PI / 2 : 0;
             mesh.scale.setScalar(0.01);
             mesh.userData.item = it;
             it.mesh = mesh;
             group.add(mesh);
             Tween.add({ delay: i * 25, duration: 260, ease: Ease.outBack, update: e => mesh.scale.setScalar(Math.max(0.01, e)) });
         });
+        orientFreePieces();
         updateLabel();
     }
 
@@ -345,13 +346,20 @@ const Tray = (() => {
     }
 
     function setFreeRot(rot) {
-        freeRot = rot & 1;
         if (mode !== 'free') return;
-        const to = freeRot ? Math.PI / 2 : 0;
-        items.forEach(it => {
-            const from = it.mesh.rotation.y;
-            Tween.add({ duration: 200, update: e => { it.mesh.rotation.y = from + (to - from) * e; } });
-        });
+        Tween.cancel(turnTween);
+        const from = freeAngle, to = (rot & 1) * Math.PI / 2;
+        turnTween = Tween.add({ duration: 200, update: e => { freeAngle = from + (to - from) * e; } });
+    }
+
+    // The tray camera faces along -Z. Compensate for the build camera's orbit only here.
+    function orientFreePieces() {
+        const { position } = Stage.camera;
+        const { target } = Stage.controls;
+        const yaw = freeAngle - Math.atan2(position.x - target.x, position.z - target.z);
+        for (const it of items) {
+            if (it.mesh.rotation.y !== yaw) it.mesh.rotation.y = yaw;
+        }
     }
 
     function updateLabel() {
@@ -384,6 +392,7 @@ const Tray = (() => {
     // The piece leaves the tray. In puzzle mode its spot waits for it until it is built in (see
     // consume) or comes back (putBack); in free mode the piece stays.
     function take(item) {
+        if (mode === 'free') return { quat: new THREE.Quaternion().setFromAxisAngle(UP, freeAngle) };
         const quat = item.mesh.quaternion.clone();
         if (mode === 'puzzle') {
             item.taken = true;
@@ -622,6 +631,7 @@ const Tray = (() => {
     }
 
     function render(renderer) {
+        if (mode === 'free') orientFreePieces();
         if (wheelTarget !== null) advanceWheel();
         const y = Stage.view.h - rect.y - rect.h;       // WebGL counts from the bottom
         renderer.setViewport(rect.x, y, rect.w, rect.h);
