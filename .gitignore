@@ -2,3 +2,7 @@
 .idea/
 
 /preview/
+
+/node_modules/
+/dist/
+/.vite-game/

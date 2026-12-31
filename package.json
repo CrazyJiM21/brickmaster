@@ -1,0 +1,20 @@
+{
+  "name": "brickmaster",
+  "private": true,
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run models:check && vite build",
+    "preview": "vite preview",
+    "models:check": "node tools/validate-model.js --json && node tools/build-models.js --check && node tools/stamp-version.js --check",
+    "test": "node tools/test-models.js && node tools/test-saves.js && node tools/test-catalog.js"
+  },
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}
