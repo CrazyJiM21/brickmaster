@@ -15,3 +15,17 @@ Include the source JSON, generated `brickmaster2/js/schemes.js`, both language f
 dictionary. Above it, keep the UI entries in double-quoted JSON syntax with a trailing comma before
 the marker. Keep plain browser scripts so the game still works from disk. Do not edit the renderer,
 weaken validation or change shape definitions to make a particular design pass.
+
+The catalog regression test also checks the approved entries in `tools/fixtures/catalog.json`.
+For a new puzzle, review the new name, order and planned steps, then add only its entry
+in catalog order. Run `node tools/test-catalog.js`. See [regression checks](docs/REGRESSION.md).
+Keep existing entries intact when adding a puzzle.
+
+## Game development
+
+Use the Node version in `.nvmrc` and follow the [development and release instructions](README.md).
+Run `npm ci` for game development. After game module or dependency changes, run
+`npm run disk:build` and include changed disk and vendor outputs with the stamped HTML.
+Keep config.js and pieces.js usable in the Node VM without npm packages. Run the
+[Pages checks](.github/workflows/pages.yml) with `BASE_URL=/brickmaster/` and verify
+the offline entry separately. Model-only changes still follow the workflow above.
