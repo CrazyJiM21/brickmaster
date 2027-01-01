@@ -1,0 +1,10 @@
+dist/
+preview/
+.vite-game/
+test-results/
+brickmaster2/disk.js
+brickmaster2/vendor/
+brickmaster2/lang/
+brickmaster2/js/schemes.js
+tools/fixtures/catalog.json
+package-lock.json

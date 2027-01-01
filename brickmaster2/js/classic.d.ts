@@ -9,12 +9,25 @@ declare global {
     const SHAPES: Record<Shape, Cell>;
     const FREE_TRAY_ORDER: Shape[];
     const CFG: {
-        CELL: number; GRID_CELLS: number; MAX_HEIGHT: number;
-        GAP: number; STUD_RADIUS: number; STUD_HEIGHT: number; SOFT_WHITE: number;
-        STEP_SIZE: Record<Tier, number>; SCENE_OUTLINES: Record<Tier, boolean>;
-        UNLOCK_STARS: Record<Tier, number>; PAR_SECONDS_PER_PIECE: number;
-        MAX_MISSES_FOR_STAR: number; HINT_MS: number; COVER_MS: number; ZONE_MARGIN: number;
-        TRAY_CELL_PX: number; TRAY_STRIP_CELL_PX: number; TRAY_TILT: number; TRAY_GAP: number;
+        CELL: number;
+        GRID_CELLS: number;
+        MAX_HEIGHT: number;
+        GAP: number;
+        STUD_RADIUS: number;
+        STUD_HEIGHT: number;
+        SOFT_WHITE: number;
+        STEP_SIZE: Record<Tier, number>;
+        SCENE_OUTLINES: Record<Tier, boolean>;
+        UNLOCK_STARS: Record<Tier, number>;
+        PAR_SECONDS_PER_PIECE: number;
+        MAX_MISSES_FOR_STAR: number;
+        HINT_MS: number;
+        COVER_MS: number;
+        ZONE_MARGIN: number;
+        TRAY_CELL_PX: number;
+        TRAY_STRIP_CELL_PX: number;
+        TRAY_TILT: number;
+        TRAY_GAP: number;
         SAVE_KEY: string;
     };
     const Pieces: {
@@ -26,7 +39,11 @@ declare global {
         planSteps(pieces: Target[], size: number): Target[][];
         forScheme(scheme: Scheme): Target[];
         countFor(scheme: Scheme): number;
-        makeMesh(shape: Shape, color: string, pool?: string): Three.Mesh<Three.BufferGeometry, Three.MeshStandardMaterial>;
+        makeMesh(
+            shape: Shape,
+            color: string,
+            pool?: string,
+        ): Three.Mesh<Three.BufferGeometry, Three.MeshStandardMaterial>;
         material(color: string, pool?: string): Three.MeshStandardMaterial;
         applyPose(mesh: Three.Object3D, p: Placement): void;
         geometry(shape: Shape): Three.BufferGeometry;

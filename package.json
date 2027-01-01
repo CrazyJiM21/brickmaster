@@ -13,7 +13,10 @@
     "models:check": "node tools/validate-model.js --json && node tools/build-models.js --check && node tools/stamp-version.js --check",
     "test": "node tools/test-model-core.mjs && node tools/test-models.js && node tools/test-saves.js && node tools/test-catalog.js && node --import tsx --test tools/test-gameplay.mjs",
     "test:dist": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint brickmaster2/js",
+    "format": "prettier --write",
+    "format:check": "prettier --check eslint.config.mjs tsconfig.json brickmaster2/js/types.ts brickmaster2/js/classic.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.2",
@@ -22,6 +25,9 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/three": "0.128.0",
+    "@typescript-eslint/parser": "8.79.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
     "tsx": "4.23.18",
     "typescript": "5.9.3",
     "vite": "8.4.6"

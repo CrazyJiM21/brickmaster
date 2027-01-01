@@ -28,6 +28,8 @@ jobs:
       - run: npm run models:check
       - run: npm test
       - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run build
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:dist
