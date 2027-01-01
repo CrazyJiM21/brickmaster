@@ -503,11 +503,6 @@ export const Tray = (() => {
         };
     }
 
-    // On-screen positions of the pieces lying in the tray. Handy for tests and debugging.
-    function slots() {
-        return items.filter(it => !it.taken).map(it => Object.assign({ shape: it.shape, color: it.color }, toScreen(it.home)));
-    }
-
     function contains(clientX: number, clientY: number) {
         const box = el.getBoundingClientRect();
         return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
@@ -672,6 +667,6 @@ export const Tray = (() => {
     return {
         init, layout, updateLabel, viewInsets, cellPx, setTheme, render,
         clear, fillPuzzle, fillFree, recolor, setFreeRot,
-        take, putBack, consume, slotScreen, slots, contains
+        take, putBack, consume, slotScreen, contains
     };
 })();

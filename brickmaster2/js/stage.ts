@@ -320,7 +320,7 @@ export const Stage = (() => {
 
     return {
         init, update, render, resize, setInsets, setTheme, frame, home,
-        addPiece, removePiece, clear, isFree,
+        addPiece, removePiece, clear,
         hitCell, pieceAt, restPlacement, viewPlanePoint, cellPxAt,
         dragGroup, view,
         pieces: () => placed,

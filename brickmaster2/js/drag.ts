@@ -218,5 +218,5 @@ export const Drag = (() => {
         });
     }
 
-    return { init, start, tick: update, active: () => !!drag };
+    return { init, start, tick: update };
 })();

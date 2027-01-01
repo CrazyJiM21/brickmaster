@@ -530,7 +530,6 @@
 			addPiece,
 			removePiece,
 			clear,
-			isFree,
 			hitCell,
 			pieceAt,
 			restPlacement,
@@ -1215,12 +1214,6 @@
 				y: Math.min(rect.y + rect.h - 10, Math.max(rect.y + 10, at.y))
 			};
 		}
-		function slots() {
-			return items.filter((it) => !it.taken).map((it) => Object.assign({
-				shape: it.shape,
-				color: it.color
-			}, toScreen(it.home)));
-		}
 		function contains(clientX, clientY) {
 			const box = el.getBoundingClientRect();
 			return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
@@ -1384,7 +1377,6 @@
 			putBack,
 			consume,
 			slotScreen,
-			slots,
 			contains
 		};
 	})();
@@ -1861,8 +1853,7 @@
 		return {
 			init,
 			start,
-			tick: update,
-			active: () => !!drag
+			tick: update
 		};
 	})();
 	// brickmaster2/js/freebuild.ts
