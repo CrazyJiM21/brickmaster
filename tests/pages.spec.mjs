@@ -41,12 +41,16 @@ async function drop(page, x, y, targetX, targetY) {
     await page.mouse.up();
 }
 
-test('Pages serves the game and accepts the first Duck piece', async ({ page, baseURL }) => {
+async function seedTray(page) {
     // Reproduce the shuffled tray with the default camera at 1280 × 800.
     await page.addInitScript(() => {
         let seed = 42;
         Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     });
+}
+
+test('Pages serves the game and accepts the first Duck piece', async ({ page, baseURL }) => {
+    await seedTray(page);
     await page.goto('./');
     await expect(page).toHaveURL(baseURL);
     const urls = await page.locator('script[src], link[rel=stylesheet]').evaluateAll(
@@ -87,4 +91,134 @@ test('free build restores the placed brick after reload', async ({ page }) => {
         await page.locator('#builds-btn').click();
         await expect(page.locator('.build-row small')).toHaveText('Pieces: 1');
     }
+});
+
+const readSave = page => page.evaluate(() => JSON.parse(localStorage.getItem('brickmaster.save.v1')));
+
+// Observe the rendered scene to locate draggable pieces even after the tray
+// compacts. All gameplay actions still go through browser input.
+async function observeScene(page) {
+    await page.evaluate(() => {
+        const original = THREE.Scene.prototype.onBeforeRender;
+        const view = window.testView = {};
+        THREE.Scene.prototype.onBeforeRender = function (renderer, scene, camera, ...args) {
+            if (camera.isPerspectiveCamera) {
+                view.camera = camera;
+                view.world = this;
+            } else if (camera.isOrthographicCamera && renderer.getScissorTest()) {
+                view.trayCamera = camera;
+                view.tray = this;
+            }
+            return original.call(this, renderer, scene, camera, ...args);
+        };
+    });
+    await page.waitForFunction(() => window.testView.tray && window.testView.world);
+}
+
+async function startSet(page, name, tier = 'easy') {
+    await page.locator('#library-btn').click();
+    await page.locator('#tab-' + tier).click();
+    await page.locator('.bp-card').filter({ hasText: name }).click();
+    await expect(page.locator('#cover')).toBeHidden({ timeout: 15000 });
+    await expect(page.locator('#bk-time')).toHaveText(/^(?!0:00$)\d+:\d\d$/, { timeout: 30000 });
+}
+
+async function duckMove(page, index) {
+    const handle = await page.waitForFunction(i => {
+        const { tray, trayCamera, camera } = window.testView;
+        const items = [];
+        tray.traverse(mesh => {
+            if (mesh.visible && mesh.userData.item) items.push(mesh.userData.item);
+        });
+        if (items.length !== 6 - i || items.some(it => it.mesh.position.distanceToSquared(it.home) > 1e-8)) return false;
+        const scheme = SCHEMES.easy.find(s => s.id === 'e2-duck');
+        const target = Pieces.planSteps(Pieces.forScheme(scheme), CFG.STEP_SIZE.easy).flat()[i];
+        const item = items.find(it => it.shape === target.shape && it.color === target.c);
+        if (!item) return false;
+        const el = document.querySelector('#tray');
+        const box = el.getBoundingClientRect();
+        const from = item.home.clone().project(trayCamera);
+        const to = target.center.clone().project(camera);
+        return [
+            box.left + el.clientLeft + (1 + from.x) * el.clientWidth / 2,
+            box.top + el.clientTop + (1 - from.y) * el.clientHeight / 2,
+            (1 + to.x) * innerWidth / 2, (1 - to.y) * innerHeight / 2
+        ];
+    }, index, { timeout: 10000 });
+    await drop(page, ...await handle.jsonValue());
+    await handle.dispose();
+}
+
+test('complete Duck, edit a copy and reopen the unchanged original', async ({ page }) => {
+    test.slow(); // Two puzzles and seven 3D drags on software WebGL.
+    await seedTray(page);
+    await page.goto('./');
+    await observeScene(page);
+    await startSet(page, 'Duck');
+    for (let i = 0; i < 6; i++) {
+        await duckMove(page, i);
+        if (i < 5) await expect(page.locator('#bk-count')).toHaveText((i + 1) + ' / 6 pieces');
+    }
+    await page.locator('#res-copy').click();
+    const won = await readSave(page);
+    const copy = won.builds.find(b => b.id === won.activeBuildId);
+    expect(copy.sourceId).toBe('e2-duck');
+    expect(copy.pieces).toHaveLength(6);
+    expect(won.best['e2-duck'].misses).toBe(0);
+    await page.waitForFunction(() => {
+        let ready = false;
+        window.testView.tray.traverse(m => {
+            if (m.userData.item?.shape === '1x1' && m.scale.x === 1) ready = true;
+        });
+        return ready;
+    });
+    await drop(page, 1032, 130, 740, 410);
+    const edited = await readSave(page);
+    expect(edited.builds.find(b => b.id === copy.id).pieces).toHaveLength(7);
+    await startSet(page, 'Duck');
+    await expect(page.locator('#bk-count')).toHaveText('0 / 6 pieces');
+    await page.locator('#bk-exit').click();
+    await expect(page.locator('#booklet')).toBeHidden();
+    await page.reload();
+    await page.locator('#builds-btn').click();
+    await expect(page.locator('.build-row.current small')).toHaveText('Pieces: 7');
+    expect(await readSave(page)).toEqual(edited);
+    expect(edited.best).toEqual(won.best);
+});
+
+test('both languages and a temporary hint in the unlocked catalog', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(() => {
+        const save = JSON.parse(localStorage.getItem('brickmaster.save.v1'));
+        save.stars = Object.fromEntries(SCHEMES.easy.slice(0, 4).map(s => [s.id, 3]));
+        localStorage.setItem('brickmaster.save.v1', JSON.stringify(save));
+    });
+    await page.reload();
+    await observeScene(page);
+    for (const [lang, name] of [['ru', 'Утка'], ['en', 'Duck']]) {
+        await page.locator('#language-btn').click();
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await page.locator('#library-btn').click();
+        await expect(page.locator('.bp-name').first()).toHaveText(name);
+        await page.locator('#library-close').click();
+    }
+    await startSet(page, 'Polar Penguin', 'medium');
+    const outlines = () => page.evaluate(() => window.testView.world.children
+        .some(group => group.children.some(child => child.material?.opacity === 0.25)));
+    expect(await outlines()).toBe(false);
+    await page.locator('#bk-hint').click();
+    await expect.poll(outlines).toBe(true);
+    await expect.poll(outlines).toBe(false);
+    await page.locator('#bk-exit').click();
+    await expect(page.locator('#booklet')).toBeHidden();
+});
+
+test('unreadable localStorage survives startup until the first change', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(() => localStorage.setItem('brickmaster.save.v1', '{bad'));
+    await page.reload();
+    await expect(page.locator('#tool-build')).toBeEnabled();
+    expect(await page.evaluate(() => localStorage.getItem('brickmaster.save.v1'))).toBe('{bad');
+    await page.locator('#language-btn').click();
+    expect((await readSave(page)).settings.language).toBe('ru');
 });

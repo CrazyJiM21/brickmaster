@@ -46,6 +46,27 @@ import('../brickmaster2/js/store-core.mjs').then(({ createStore }) => {
         builds: [{ ...fresh.builds[0], pieces: legacy.sandbox }]
     });
     check(createStore, current, current);
+    const unknown = { ...legacy.sandbox[0], shape: 'removed-shape' };
+    check(createStore, {
+        ...current, builds: current.builds.map(b => ({ ...b, pieces: [...b.pieces, unknown, null] }))
+    }, current);
+    check(createStore, { sandbox: [unknown, ...legacy.sandbox] }, {
+        ...fresh, builds: [{ ...fresh.builds[0], pieces: legacy.sandbox }]
+    });
+
+    // A faster run updates time and its miss count independently of best stars.
+    let saved;
+    const records = createStore(dependencies, {
+        localStorage: { getItem: () => saved, setItem: (_, value) => { saved = value; } }
+    });
+    records.load();
+    records.record('e2-duck', 2, 20, 3);
+    records.record('e2-duck', 3, 21, 0);
+    records.record('e2-duck', 3, 20, 1);
+    assert.deepEqual(JSON.parse(saved).best['e2-duck'], { time: 20, misses: 3 });
+    records.record('e2-duck', 2, 19, 4);
+    assert.equal(JSON.parse(saved).stars['e2-duck'], 3);
+    assert.deepEqual(JSON.parse(saved).best['e2-duck'], { time: 19, misses: 4 });
     check(createStore, { ...current, sandbox: legacy.sandbox }, current);
     check(createStore, { builds: [], sandbox: legacy.sandbox }, fresh);
     check(createStore, '{bad', { ...fresh, builds: [{ id: 1, name: null, pieces: [] }] }, true);
