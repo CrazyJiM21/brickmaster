@@ -225,6 +225,8 @@ test('unreadable localStorage survives startup until the first change', async ({
 });
 
 test('reopening a puzzle releases its zone geometry after every exit', async ({ page }) => {
+    // Two warm-ups and ten full UI cycles can exceed a minute on CI software WebGL.
+    test.setTimeout(180_000);
     await page.goto('./');
     await observeScene(page);
     const cycle = async () => {
