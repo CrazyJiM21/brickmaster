@@ -232,7 +232,9 @@ test('reopening a puzzle releases its zone geometry after every exit', async ({ 
     const cycle = async () => {
         await page.locator('#library-btn').click();
         await page.locator('.bp-card').filter({ hasText: 'Duck' }).click();
-        await page.locator('#cover-cancel').click();
+        // The cover auto-closes after 2.4 s. The booklet stays open and calls
+        // the same Puzzle.exit even when software rendering delays the click.
+        await page.locator('#bk-exit').click();
         await expect(page.locator('#library-btn')).toBeVisible();
         return page.evaluate(() => new Promise(resolve => {
             requestAnimationFrame(() => requestAnimationFrame(() => {
