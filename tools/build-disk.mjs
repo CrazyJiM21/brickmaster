@@ -19,9 +19,20 @@ function output(file, bytes) {
     }
 }
 
+const engine = await build({
+    configFile: false,
+    publicDir: false,
+    build: {
+        write: false,
+        lib: { entry: join(root, 'tools/three-entry.ts'), name: 'THREE', formats: ['iife'] }
+    }
+});
+const [chunk] = engine[0].output;
+const cores = chunk.moduleIds.filter(id => id.endsWith('/three/build/three.module.js'));
+if (cores.length !== 1) throw new Error('Expected one Three.js module');
+output('vendor/three.min.js', chunk.code.replace(/[ \t]+$/gm, ''));
+
 const assets = {
-    'three.min.js': 'three/build/three.min.js',
-    'OrbitControls.js': 'three/examples/js/controls/OrbitControls.js',
     'three.LICENSE.txt': 'three/LICENSE',
     'inter.LICENSE.txt': '@fontsource-variable/inter/LICENSE'
 };

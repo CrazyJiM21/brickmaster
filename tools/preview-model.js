@@ -10,8 +10,8 @@ const { analyze, read } = require('./model');
 function render(pieces) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xe9eff5);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xaaaacc, 0.8));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.68);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xaaaacc, 0.8 * Math.PI));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.68 * Math.PI);
     sun.position.set(4, 9, 6);
     scene.add(sun);
     const group = new THREE.Group();

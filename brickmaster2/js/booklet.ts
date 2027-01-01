@@ -80,8 +80,8 @@ export const Booklet = (() => {
     }
 
     function addLights(target: Scene) {
-        target.add(new THREE.AmbientLight(0xaaaaaa));
-        const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+        target.add(new THREE.AmbientLight(0xaaaaaa, Math.PI));
+        const sun = new THREE.DirectionalLight(0xffffff, 0.8 * Math.PI);
         sun.position.set(120, 320, 200);
         target.add(sun);
     }

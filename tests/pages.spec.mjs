@@ -104,6 +104,7 @@ async function observeScene(page) {
         THREE.Scene.prototype.onBeforeRender = function (renderer, scene, camera, ...args) {
             if (camera.isPerspectiveCamera) {
                 view.camera = camera;
+                view.renderer = renderer;
                 view.world = this;
             } else if (camera.isOrthographicCamera && renderer.getScissorTest()) {
                 view.trayCamera = camera;
@@ -221,4 +222,24 @@ test('unreadable localStorage survives startup until the first change', async ({
     expect(await page.evaluate(() => localStorage.getItem('brickmaster.save.v1'))).toBe('{bad');
     await page.locator('#language-btn').click();
     expect((await readSave(page)).settings.language).toBe('ru');
+});
+
+test('reopening a puzzle releases its zone geometry after every exit', async ({ page }) => {
+    await page.goto('./');
+    await observeScene(page);
+    const cycle = async () => {
+        await page.locator('#library-btn').click();
+        await page.locator('.bp-card').filter({ hasText: 'Duck' }).click();
+        await page.locator('#cover-cancel').click();
+        await expect(page.locator('#library-btn')).toBeVisible();
+        return page.evaluate(() => new Promise(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const { memory, programs } = window.testView.renderer.info;
+                resolve({ ...memory, programs: programs.length });
+            }));
+        }));
+    };
+    await cycle();
+    const warmed = await cycle();
+    for (let i = 0; i < 10; i++) expect(await cycle()).toEqual(warmed);
 });

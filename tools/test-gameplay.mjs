@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import three from 'three';
+import * as three from 'three';
 import runtime from './model-runtime.js';
 
 // Same classic bindings as index.html. Keep the actual scene, meshes and occupancy

@@ -70,8 +70,8 @@ export const Stage = (() => {
     }
 
     function addLights(target: Scene, withShadows: boolean) {
-        target.add(new THREE.AmbientLight(0xaaaaaa));
-        const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+        target.add(new THREE.AmbientLight(0xaaaaaa, Math.PI));
+        const sun = new THREE.DirectionalLight(0xffffff, 0.8 * Math.PI);
         // From the left of the default view, so shadows fall sideways where they can be seen.
         sun.position.set(-150, 320, 170);
         if (withShadows) {

@@ -74,8 +74,8 @@ export const Tray = (() => {
         barEl = byId('tray-bar');
 
         scene = new THREE.Scene();
-        scene.add(new THREE.AmbientLight(0xaaaaaa));
-        light = new THREE.DirectionalLight(0xffffff, 0.8);
+        scene.add(new THREE.AmbientLight(0xaaaaaa, Math.PI));
+        light = new THREE.DirectionalLight(0xffffff, 0.8 * Math.PI);
         light.castShadow = true;
         light.shadow.mapSize.set(2048, 2048);
         const cam = light.shadow.camera;

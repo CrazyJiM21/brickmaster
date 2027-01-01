@@ -232,7 +232,7 @@
 		SCHEMES: schemes
 	}, globalThis);
 	// brickmaster2/js/engine.ts
-	var engine = globalThis.THREE;
+	var engine = THREE;
 	var { OrbitControls } = engine;
 	var pieces = Pieces;
 	// brickmaster2/js/stage.ts
@@ -299,8 +299,8 @@
 			resize();
 		}
 		function addLights(target, withShadows) {
-			target.add(new engine.AmbientLight(0xaaaaaa));
-			const sun = new engine.DirectionalLight(0xffffff, .8);
+			target.add(new engine.AmbientLight(0xaaaaaa, Math.PI));
+			const sun = new engine.DirectionalLight(0xffffff, .8 * Math.PI);
 			sun.position.set(-150, 320, 170);
 			if (withShadows) {
 				sun.castShadow = true;
@@ -818,8 +818,8 @@
 			countEl = byId("tray-count");
 			barEl = byId("tray-bar");
 			scene = new engine.Scene();
-			scene.add(new engine.AmbientLight(0xaaaaaa));
-			light = new engine.DirectionalLight(0xffffff, .8);
+			scene.add(new engine.AmbientLight(0xaaaaaa, Math.PI));
+			light = new engine.DirectionalLight(0xffffff, .8 * Math.PI);
 			light.castShadow = true;
 			light.shadow.mapSize.set(2048, 2048);
 			const cam = light.shadow.camera;
@@ -1474,8 +1474,8 @@
 			dom.exit.addEventListener("click", puzzle.exit);
 		}
 		function addLights(target) {
-			target.add(new engine.AmbientLight(0xaaaaaa));
-			const sun = new engine.DirectionalLight(0xffffff, .8);
+			target.add(new engine.AmbientLight(0xaaaaaa, Math.PI));
+			const sun = new engine.DirectionalLight(0xffffff, .8 * Math.PI);
 			sun.position.set(120, 320, 200);
 			target.add(sun);
 		}
@@ -2060,6 +2060,7 @@
 			group.children.slice().forEach((child) => {
 				group.remove(child);
 				if (child instanceof engine.Mesh || child instanceof engine.Line) {
+					if (group === zoneGroup) child.geometry.dispose();
 					if (child.material !== outlineMaterial) child.material.dispose();
 				}
 			});

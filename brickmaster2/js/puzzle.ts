@@ -119,6 +119,8 @@ export const Puzzle = (() => {
         group.children.slice().forEach(child => {
             group.remove(child);
             if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+                // Only the zone owns its geometry. Outlines reuse the Pieces cache.
+                if (group === zoneGroup) child.geometry.dispose();
                 if (child.material !== outlineMaterial) child.material.dispose();
             }
         });

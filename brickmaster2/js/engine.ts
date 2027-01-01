@@ -1,7 +1,6 @@
-import type { OrbitControls as Controls } from 'three/examples/jsm/controls/OrbitControls';
-// The classic r128 controls extend the same Three instance used by pieces.js.
-// Keep the mesh API out of the DOM-free model adapter.
-const engine = globalThis.THREE as typeof import('three') & { OrbitControls: typeof Controls };
+// Loaded synchronously before pieces.js in both HTML entries.
+declare const THREE: typeof import('../../tools/three-entry.ts');
+const engine = THREE;
 const { OrbitControls } = engine;
 const pieces = Pieces;
 
