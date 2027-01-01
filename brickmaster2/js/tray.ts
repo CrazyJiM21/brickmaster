@@ -1,9 +1,27 @@
-import { THREE, Pieces } from './engine.js';
-import { Stage } from './stage.js';
-import { CFG, SHAPES } from './data.js';
-import { I18n } from './i18n.js';
-import { Ease, Tween } from './tween.js';
-import { Sfx } from './sfx.js';
+import { byId } from './dom.ts';
+import type { Vector3, Quaternion, Scene, DirectionalLight, Raycaster, OrthographicCamera, WebGLRenderer } from 'three';
+import type { Animation } from './tween';
+import type { Target, Shape } from './types';
+
+// Layout assigns home before the meshes are attached. Creating meshes earlier
+// would consume random values before the shuffled tray has been laid out.
+export class Item {
+    home!: Vector3;
+    mesh!: ReturnType<typeof Pieces.makeMesh>;
+    homeQuat!: Quaternion;
+    taken = false;
+    constructor(public shape: Shape, public color: string, public lying = false,
+        public hx = 0, public hz = 0, public r = 0, public yaw = 0) {}
+}
+type Mode = 'free' | 'puzzle';
+type StartDrag = (item: Item, event: PointerEvent) => void;
+type CanGrab = (mode: Mode | null) => boolean;
+import { THREE, Pieces } from './engine.ts';
+import { Stage } from './stage.ts';
+import { CFG, SHAPES } from './data.ts';
+import { I18n } from './i18n.ts';
+import { Ease, Tween } from './tween.ts';
+import { Sfx } from './sfx.ts';
 
 /*
  * Tray: the box of loose pieces next to the build area.
@@ -27,17 +45,18 @@ export const Tray = (() => {
     const UP = new THREE.Vector3(0, 1, 0);
     const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
-    let el, titleEl, countEl, barEl;
-    let scene, camera, light, raycaster;
+    let el: HTMLElement, titleEl: HTMLElement, countEl: HTMLElement, barEl: HTMLElement;
+    let scene: Scene, camera: OrthographicCamera, light: DirectionalLight, raycaster: Raycaster;
     const group = new THREE.Group();
-    let items = [];                       // { shape, color, piece?, mesh, home, homeQuat, r, taken }
-    let mode = null;                      // 'puzzle' | 'free'
+    let items: Item[] = [];                       // { shape, color, piece?, mesh, home, homeQuat, r, taken }
+    let mode: Mode | null = null;                      // 'puzzle' | 'free'
     let rect = { x: 0, y: 0, w: 1, h: 1 };
-    let axis = 'z';
+    let axis: 'x' | 'z' = 'z';
     let cross = 100, visible = 100, along = 100, scroll = 0;
-    let glide = null, wheelTarget = null, wheelTime = 0, gesture = null;
+    let glide: Animation | null = null, wheelTarget: number | null = null, wheelTime = 0;
+    let gesture: (() => void) | null = null;
     let background = BACKGROUNDS.dark;
-    let freeAngle = 0, turnTween = null;
+    let freeAngle = 0, turnTween: Animation | null = null;
     let fillToken = 0;                    // invalidates animations of a previous fill
     let slideId = 0;                      // the latest closing-up slide; an older one stops
 
@@ -45,14 +64,14 @@ export const Tray = (() => {
     const cellPx = () => (axis === 'x' ? CFG.TRAY_STRIP_CELL_PX : CFG.TRAY_CELL_PX);
     const pxPerUnit = () => cellPx() / C;
 
-    let startDrag, canGrab;
-    function init(onDrag, canGrabPiece) {
+    let startDrag: StartDrag, canGrab: CanGrab;
+    function init(onDrag: StartDrag, canGrabPiece: CanGrab) {
         startDrag = onDrag;
         canGrab = canGrabPiece;
-        el = document.getElementById('tray');
-        titleEl = document.getElementById('tray-title');
-        countEl = document.getElementById('tray-count');
-        barEl = document.getElementById('tray-bar');
+        el = byId('tray');
+        titleEl = byId('tray-title');
+        countEl = byId('tray-count');
+        barEl = byId('tray-bar');
 
         scene = new THREE.Scene();
         scene.add(new THREE.AmbientLight(0xaaaaaa));
@@ -130,14 +149,14 @@ export const Tray = (() => {
         return LABEL_PX[axis] / (pxPerUnit() * Math.cos(TILT));
     }
 
-    function toScreen(point) {
+    function toScreen(point: Vector3) {
         const v = point.clone().project(camera);
         return { x: rect.x + (v.x + 1) / 2 * rect.w, y: rect.y + (1 - v.y) / 2 * rect.h };
     }
 
     // ---- Layout ----
 
-    function shuffle(list) {
+    function shuffle(list: Item[]) {
         for (let i = list.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [list[i], list[j]] = [list[j], list[i]];
@@ -147,7 +166,7 @@ export const Tray = (() => {
 
     // Do two pieces lying at (ax, az) and (bx, bz) come closer than TRAY_GAP? Each piece is a
     // rectangle (its footprint, half-sizes hx/hz) turned by its yaw; this is the separating-axis test.
-    function tooClose(a, ax, az, b, bx, bz) {
+    function tooClose(a: Item, ax: number, az: number, b: Item, bx: number, bz: number) {
         const gap = CFG.TRAY_GAP;
         const dx = bx - ax, dz = bz - az;
         if (Math.hypot(dx, dz) >= a.r + b.r + gap) return false;
@@ -155,7 +174,7 @@ export const Tray = (() => {
             const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
             return [[cos, -sin], [sin, cos]];       // the rectangle's long and short directions
         });
-        const reach = (it, [x, z]) => {
+        const reach = (it: Item, [x, z]: number[]) => {
             const cos = Math.cos(it.yaw), sin = Math.sin(it.yaw);
             return (it.hx + gap / 2) * Math.abs(cos * x - sin * z) + (it.hz + gap / 2) * Math.abs(sin * x + cos * z);
         };
@@ -163,7 +182,7 @@ export const Tray = (() => {
     }
 
     // Half the length a lying piece takes up along the scroll axis.
-    function halfAlong(it) {
+    function halfAlong(it: Item) {
         const cos = Math.abs(Math.cos(it.yaw)), sin = Math.abs(Math.sin(it.yaw));
         return axis === 'z' ? it.hx * sin + it.hz * cos : it.hx * cos + it.hz * sin;
     }
@@ -174,12 +193,12 @@ export const Tray = (() => {
     function compact() {
         const start = axis === 'z' ? labelPad() : PAD;
         const acrossKey = axis === 'z' ? 'x' : 'z';
-        const settled = [];
+        const settled: Item[] = [];
         let end = start;
         items.slice().sort((a, b) => a.home[axis] - b.home[axis]).forEach(it => {
             const across = it.home[acrossKey];
             const near = settled.filter(o => Math.abs(o.home[acrossKey] - across) < it.r + o.r + CFG.TRAY_GAP);
-            const free = at => near.every(o => (axis === 'z'
+            const free = (at: number) => near.every(o => (axis === 'z'
                 ? !tooClose(it, across, at, o, o.home.x, o.home.z)
                 : !tooClose(it, at, across, o, o.home.x, o.home.z)));
             const half = halfAlong(it);
@@ -205,7 +224,7 @@ export const Tray = (() => {
         const area = items.reduce((sum, it) => sum + (it.hx * 2 + gap) * (it.hz * 2 + gap), 0);
         const density = axis === 'x' ? 0.5 : 0.4;     // the low strip is packed tighter, to show more
         let length = Math.max(visible - alongStart - PAD, area / density / usableCross);
-        const settled = [];
+        const settled: Item[] = [];
         shuffle(items.slice()).forEach(it => {
             for (let tries = 1; ; tries++) {
                 const c = crossStart + it.r + Math.random() * Math.max(0, usableCross - it.r * 2);
@@ -230,8 +249,8 @@ export const Tray = (() => {
             return { it, size: Math.max(w, d) * C, height: h * C, lift: (h - 1) * C * Math.tan(TILT) };
         });
         if (axis === 'z') {
-            const rows = [];
-            let row = [], width = 0;
+            const rows: (typeof slots)[] = [];
+            let row: typeof slots = [], width = 0;
             slots.forEach(slot => {
                 if (row.length && width + gap + slot.size > cross - PAD * 2) { rows.push(row); row = []; width = 0; }
                 width += (row.length ? gap : 0) + slot.size;
@@ -275,7 +294,7 @@ export const Tray = (() => {
     }
 
     // Puzzle mode: pours the pieces in. Calls onDone when the last one has landed.
-    function fillPuzzle(pieces, onDone) {
+    function fillPuzzle(pieces: Target[], onDone: ()=>void) {
         clear();
         mode = 'puzzle';
         measure();
@@ -285,10 +304,7 @@ export const Tray = (() => {
             const lying = h > 1;                       // pillars lie on their side, like in a real pile
             const hx = (lying ? h : w) * C / 2 + 1;    // half-sizes of the footprint on the tray floor
             const hz = (lying ? 1 : d) * C / 2 + 1;
-            return {
-                shape: p.shape, color: p.c, lying, hx, hz,
-                r: Math.hypot(hx, hz), yaw: Math.random() * Math.PI * 2, taken: false
-            };
+            return new Item(p.shape, p.c, lying, hx, hz, Math.hypot(hx, hz), Math.random() * Math.PI * 2);
         });
         scatter();
         updateCamera();
@@ -325,13 +341,13 @@ export const Tray = (() => {
     }
 
     // Free mode: one of every shape, endless supply.
-    function fillFree(color, rot) {
+    function fillFree(color: string, rot: number) {
         clear();
         mode = 'free';
         Tween.cancel(turnTween);
         freeAngle = (rot & 1) * Math.PI / 2;
         measure();
-        items = FREE_TRAY_ORDER.map(shape => ({ shape, color, taken: false }));
+        items = FREE_TRAY_ORDER.map(shape => new Item(shape, color));
         flow();
         updateCamera();
         items.forEach((it, i) => {
@@ -347,7 +363,7 @@ export const Tray = (() => {
         updateLabel();
     }
 
-    function recolor(color) {
+    function recolor(color: string) {
         if (mode !== 'free') return;
         items.forEach(it => {
             it.color = color;
@@ -355,7 +371,7 @@ export const Tray = (() => {
         });
     }
 
-    function setFreeRot(rot) {
+    function setFreeRot(rot: number) {
         if (mode !== 'free') return;
         Tween.cancel(turnTween);
         const from = freeAngle, to = (rot & 1) * Math.PI / 2;
@@ -380,7 +396,7 @@ export const Tray = (() => {
 
     // ---- Taking pieces out and putting them back (used by Drag) ----
 
-    function pick(clientX, clientY) {
+    function pick(clientX: number, clientY: number): Item | null {
         const ndc = new THREE.Vector2(
             ((clientX - rect.x) / rect.w) * 2 - 1,
             -((clientY - rect.y) / rect.h) * 2 + 1
@@ -389,7 +405,7 @@ export const Tray = (() => {
         const hits = raycaster.intersectObjects(group.children.filter(m => m.visible), false);
         if (hits.length) return hits[0].object.userData.item;
         // Small pieces are hard to hit exactly, so accept a near miss.
-        let best = null, bestDistance = 26;
+        let best: Item | null = null, bestDistance = 26;
         items.forEach(it => {
             if (it.taken) return;
             const at = toScreen(it.home);
@@ -401,7 +417,7 @@ export const Tray = (() => {
 
     // The piece leaves the tray. In puzzle mode its spot waits for it until it is built in (see
     // consume) or comes back (putBack); in free mode the piece stays.
-    function take(item) {
+    function take(item: Item) {
         if (mode === 'free') return { quat: new THREE.Quaternion().setFromAxisAngle(UP, freeAngle) };
         const quat = item.mesh.quaternion.clone();
         if (mode === 'puzzle') {
@@ -411,7 +427,7 @@ export const Tray = (() => {
         return { quat };
     }
 
-    function putBack(item) {
+    function putBack(item: Item) {
         if (!items.includes(item)) return;
         item.taken = false;
         const mesh = item.mesh;
@@ -422,7 +438,7 @@ export const Tray = (() => {
     }
 
     // The piece was built into the model and is gone from the tray for good.
-    function consume(item) {
+    function consume(item: Item) {
         const index = items.indexOf(item);
         if (index === -1 || mode !== 'puzzle') return;
         items.splice(index, 1);
@@ -458,9 +474,9 @@ export const Tray = (() => {
     // remaining ones can be seen at once, so the player is not left staring at an empty tray.
     function reveal() {
         if (gesture || glide || wheelTarget !== null) return;
-        const at = it => (axis === 'z' ? it.home.z : it.home.x);
+        const at = (it: Item) => (axis === 'z' ? it.home.z : it.home.x);
         const left = items.filter(it => !it.taken);
-        const inView = start => left.filter(it => at(it) > start && at(it) < start + visible).length;
+        const inView = (start: number) => left.filter(it => at(it) > start && at(it) < start + visible).length;
         if (!left.length || inView(scroll) >= Math.min(REVEAL_BELOW, left.length)) return;
         const maxScroll = Math.max(0, along - visible);
         let to = scroll, most = inView(scroll);
@@ -479,7 +495,7 @@ export const Tray = (() => {
     }
 
     // Where the item's spot is on screen, kept inside the tray even when scrolled away.
-    function slotScreen(item) {
+    function slotScreen(item: Item) {
         const at = toScreen(item.home);
         return {
             x: Math.min(rect.x + rect.w - 10, Math.max(rect.x + 10, at.x)),
@@ -492,15 +508,15 @@ export const Tray = (() => {
         return items.filter(it => !it.taken).map(it => Object.assign({ shape: it.shape, color: it.color }, toScreen(it.home)));
     }
 
-    function contains(clientX, clientY) {
+    function contains(clientX: number, clientY: number) {
         const box = el.getBoundingClientRect();
         return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
     }
 
     // ---- Input ----
 
-    function onPointerDown(e) {
-        if (e.target.closest('button')) return;
+    function onPointerDown(e: PointerEvent) {
+        if (e.target instanceof Element && e.target.closest('button')) return;
         e.preventDefault();
         if (gesture) return;
         stopScroll();
@@ -510,7 +526,7 @@ export const Tray = (() => {
         else startDrag(item, e);
     }
 
-    function scrollUnits(px) {
+    function scrollUnits(px: number) {
         return px / (pxPerUnit() * (axis === 'z' ? Math.cos(TILT) : 1));
     }
 
@@ -520,7 +536,7 @@ export const Tray = (() => {
         if (gesture) gesture();
     }
 
-    function glideTo(to, duration, ease = Ease.outCubic) {
+    function glideTo(to: number, duration: number, ease = Ease.outCubic) {
         stopScroll();
         const from = scroll;
         if (from === to) return;
@@ -534,10 +550,10 @@ export const Tray = (() => {
         });
     }
 
-    function startScroll(e, pendingItem = null) {
-        const position = ev => axis === 'z' ? ev.clientY : ev.clientX;
+    function startScroll(e: PointerEvent, pendingItem: Item | null = null) {
+        const position = (ev: PointerEvent) => axis === 'z' ? ev.clientY : ev.clientX;
         let last = position(e), time = e.timeStamp, speed = 0;
-        const move = ev => {
+        const move = (ev: PointerEvent) => {
             if (ev.pointerId !== e.pointerId) return;
             const now = position(ev);
             // Lock the gesture once the finger moves beyond normal tap jitter.
@@ -562,7 +578,7 @@ export const Tray = (() => {
             last = now;
             time = ev.timeStamp;
         };
-        const stop = ev => {
+        const stop = (ev?: PointerEvent) => {
             if (ev && ev.pointerId !== e.pointerId) return;
             gesture = null;
             document.removeEventListener('pointermove', move);
@@ -581,7 +597,7 @@ export const Tray = (() => {
         document.addEventListener('pointercancel', stop);
     }
 
-    function onWheel(e) {
+    function onWheel(e: WheelEvent) {
         e.preventDefault();
         if (gesture) return;
         const unit = e.deltaMode === 1 ? scrollUnits(16) : e.deltaMode === 2 ? visible : scrollUnits(1);
@@ -599,6 +615,7 @@ export const Tray = (() => {
 
     // Follow the target once per frame, even when several wheel events arrive per frame.
     function advanceWheel() {
+        if (wheelTarget === null) return;
         const now = performance.now();
         wheelTarget = Math.min(wheelTarget, Math.max(0, along - visible));
         scroll += (wheelTarget - scroll) * (1 - Math.exp(-(now - wheelTime) / 55));
@@ -635,11 +652,11 @@ export const Tray = (() => {
             : { right: 0, bottom: Stage.view.h - box.top };
     }
 
-    function setTheme(dark) {
+    function setTheme(dark: boolean) {
         background = dark ? BACKGROUNDS.dark : BACKGROUNDS.light;
     }
 
-    function render(renderer) {
+    function render(renderer: WebGLRenderer) {
         if (mode === 'free') orientFreePieces();
         if (wheelTarget !== null) advanceWheel();
         const y = Stage.view.h - rect.y - rect.h;       // WebGL counts from the bottom

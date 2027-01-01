@@ -1,8 +1,21 @@
-import { THREE, Pieces } from './engine.js';
-import { Stage } from './stage.js';
-import { Ease, Tween } from './tween.js';
-import { Sfx } from './sfx.js';
-import { Tray } from './tray.js';
+import type { Mesh, MeshStandardMaterial, Quaternion, LineSegments, EdgesGeometry, LineBasicMaterial } from 'three';
+import type { Shape, SavedPiece, Target } from './types';
+import type { Item } from './tray';
+import type { Puzzle } from './puzzle';
+import type { FreeBuild } from './freebuild';
+interface DragState {
+    item: Item; mesh: Mesh; material: MeshStandardMaterial;
+    outline: LineSegments<EdgesGeometry, LineBasicMaterial>;
+    free: boolean; shape: Shape; color: string; rot: number;
+    startQuat: Quaternion; startScale: number; progress: number;
+    zone: 'tray' | 'ui' | 'board'; hit: ReturnType<typeof Stage.hitCell>;
+    target: Target | null; placement: SavedPiece | null;
+}
+import { THREE, Pieces } from './engine.ts';
+import { Stage } from './stage.ts';
+import { Ease, Tween } from './tween.ts';
+import { Sfx } from './sfx.ts';
+import { Tray } from './tray.ts';
 
 /*
  * Drag: carries one piece from the tray to the build area.
@@ -17,10 +30,10 @@ import { Tray } from './tray.js';
 export const Drag = (() => {
     const UP = new THREE.Vector3(0, 1, 0);
     const pointer = { x: 0, y: 0 };
-    let drag = null;
+    let drag: DragState | null = null;
 
-    let puzzle, freeBuild;
-    function init(puzzleMode, freeMode) {
+    let puzzle: typeof Puzzle, freeBuild: typeof FreeBuild;
+    function init(puzzleMode: typeof Puzzle, freeMode: typeof FreeBuild) {
         puzzle = puzzleMode;
         freeBuild = freeMode;
         document.addEventListener('keydown', e => {
@@ -38,9 +51,9 @@ export const Drag = (() => {
         }
     }
 
-    const clampScale = v => Math.min(3, Math.max(0.3, v));
+    const clampScale = (v: number) => Math.min(3, Math.max(0.3, v));
 
-    function start(item, e) {
+    function start(item: Item, e: PointerEvent) {
         if (drag) return;
         pointer.x = e.clientX;
         pointer.y = e.clientY;
@@ -57,7 +70,7 @@ export const Drag = (() => {
 
         // The piece starts at its tray size and angle, then eases into its real size, upright.
         const at = Stage.viewPlanePoint(pointer.x, pointer.y);
-        const current = {
+        const current: DragState = {
             item, mesh, material, outline, free,
             shape: item.shape, color: item.color,
             rot: free ? freeBuild.rot() : 0,
@@ -78,7 +91,7 @@ export const Drag = (() => {
         update();
     }
 
-    function zoneAt(x, y) {
+    function zoneAt(x: number, y: number) {
         if (Tray.contains(x, y)) return 'tray';
         const under = document.elementFromPoint(x, y);
         return under && under.closest('.ui-block') ? 'ui' : 'board';
@@ -98,9 +111,9 @@ export const Drag = (() => {
             d.hit = Stage.hitCell(pointer.x, pointer.y);
             if (d.free) {
                 if (d.hit) {
-                    d.placement = Stage.restPlacement(d.hit, d.shape, d.rot, true);
-                    if (d.placement) {
-                        d.placement.c = d.color;
+                    const placement = Stage.restPlacement(d.hit, d.shape, d.rot, true);
+                    if (placement) {
+                        d.placement = { ...placement, c: d.color };
                         position = Pieces.centerOf(d.placement);
                     }
                 }
@@ -125,12 +138,12 @@ export const Drag = (() => {
         d.material.opacity = locked ? 1 : (d.zone === 'board' ? 0.7 : 0.92);
     }
 
-    function onMove(e) {
+    function onMove(e: PointerEvent) {
         pointer.x = e.clientX;
         pointer.y = e.clientY;
     }
 
-    function onUp(e) {
+    function onUp(e: PointerEvent) {
         pointer.x = e.clientX;
         pointer.y = e.clientY;
         update();
@@ -141,7 +154,7 @@ export const Drag = (() => {
         finish(true);
     }
 
-    function finish(cancelled) {
+    function finish(cancelled: boolean) {
         if (!drag) return;
         const d = drag;
         drag = null;
@@ -167,13 +180,13 @@ export const Drag = (() => {
         }
     }
 
-    function discard(d) {
+    function discard(d: DragState) {
         Stage.dragGroup.remove(d.mesh);
         d.material.dispose();
         d.outline.material.dispose();
     }
 
-    function vanish(d) {
+    function vanish(d: DragState) {
         const from = d.mesh.scale.x;
         Tween.add({
             duration: 150, ease: Ease.inCubic,
@@ -183,7 +196,7 @@ export const Drag = (() => {
     }
 
     // The piece flies back to the empty spot it left in the tray.
-    function flyBack(d) {
+    function flyBack(d: DragState) {
         d.outline.visible = false;
         const slot = Tray.slotScreen(d.item);
         const to = Stage.viewPlanePoint(slot.x, slot.y);

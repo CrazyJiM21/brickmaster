@@ -1,3 +1,4 @@
+// @ts-check
 // config.js and pieces.js are classic scripts shared with the authoring tools.
 // Their lexical bindings are visible here but aren't properties of window.
 const config = CFG;

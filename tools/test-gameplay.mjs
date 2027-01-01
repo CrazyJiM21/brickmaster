@@ -15,15 +15,15 @@ Object.assign(globalThis, runtime.generatedData(), {
         OrbitControls: class { target = new three.Vector3(); }
     }
 });
-const { Stage } = await import('../brickmaster2/js/stage.js');
-const { Puzzle } = await import('../brickmaster2/js/puzzle.js');
-const { Booklet } = await import('../brickmaster2/js/booklet.js');
-const { FreeBuild } = await import('../brickmaster2/js/freebuild.js');
-const { Tray } = await import('../brickmaster2/js/tray.js');
-const { Tween } = await import('../brickmaster2/js/tween.js');
-const { Sfx } = await import('../brickmaster2/js/sfx.js');
-const { Fx } = await import('../brickmaster2/js/fx.js');
-const { Store } = await import('../brickmaster2/js/store.js');
+const { Stage } = await import('../brickmaster2/js/stage.ts');
+const { Puzzle } = await import('../brickmaster2/js/puzzle.ts');
+const { Booklet } = await import('../brickmaster2/js/booklet.ts');
+const { FreeBuild } = await import('../brickmaster2/js/freebuild.ts');
+const { Tray } = await import('../brickmaster2/js/tray.ts');
+const { Tween } = await import('../brickmaster2/js/tween.ts');
+const { Sfx } = await import('../brickmaster2/js/sfx.ts');
+const { Fx } = await import('../brickmaster2/js/fx.ts');
+const { Store } = await import('../brickmaster2/js/store.ts');
 
 Stage.init({ clientWidth: 1280, clientHeight: 800, appendChild() {} });
 const drop = (shape, rot, x, y, z) => Stage.restPlacement({

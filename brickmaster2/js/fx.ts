@@ -1,6 +1,7 @@
-import { PALETTE } from './data.js';
-import { THREE, Pieces } from './engine.js';
-import { Stage } from './stage.js';
+import type { Vector3, Mesh } from 'three';
+import { PALETTE } from './data.ts';
+import { THREE, Pieces } from './engine.ts';
+import { Stage } from './stage.ts';
 
 /*
  * Fx: short-lived visual effects in the build area. For now, the brick confetti on completion.
@@ -9,9 +10,9 @@ export const Fx = (() => {
     const GRAVITY = 260;
     const LIFETIME = 3.2;
     const geometry = new THREE.BoxGeometry(2.4, 2.4, 2.4);
-    const particles = [];
+    const particles: { mesh: Mesh; age: number; velocity: Vector3; spin: Vector3 }[] = [];
 
-    function confetti(center, count = 70) {
+    function confetti(center: Vector3, count = 70) {
         for (let i = 0; i < count; i++) {
             const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
             const mesh = new THREE.Mesh(geometry, Pieces.material(color));
@@ -27,7 +28,7 @@ export const Fx = (() => {
         }
     }
 
-    function tick(dt) {
+    function tick(dt: number) {
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
             p.age += dt;

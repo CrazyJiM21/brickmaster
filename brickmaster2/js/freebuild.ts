@@ -1,9 +1,10 @@
-import { PALETTE } from './data.js';
-import { I18n } from './i18n.js';
-import { Stage } from './stage.js';
-import { Store } from './store.js';
-import { Tray } from './tray.js';
-import { Sfx } from './sfx.js';
+import type { SavedPiece, Tool, View } from './types';
+import { PALETTE } from './data.ts';
+import { I18n } from './i18n.ts';
+import { Stage } from './stage.ts';
+import { Store } from './store.ts';
+import { Tray } from './tray.ts';
+import { Sfx } from './sfx.ts';
 
 /*
  * FreeBuild: the sandbox. The tray holds every shape in the chosen colour; pieces are dragged
@@ -12,13 +13,13 @@ import { Sfx } from './sfx.js';
 export const FreeBuild = (() => {
     const CLICK_TOLERANCE = 5;      // px the pointer may move and still count as a click
     let active = false;
-    let tool = 'build';             // 'build' | 'delete'
+    let tool: Tool = 'build';             // 'build' | 'delete'
     let color = PALETTE[0];
     let rot = 0;
-    let downAt = null;
+    let downAt: { x: number; y: number } | null = null;
 
-    let ui;
-    function init(view) {
+    let ui: View;
+    function init(view: View) {
         ui = view;
         // Delete tool: a click (not a camera drag) on a piece removes it.
         const canvas = Stage.canvas;
@@ -59,7 +60,7 @@ export const FreeBuild = (() => {
         Store.savePieces(snapshot());
     }
 
-    function place(p) {
+    function place(p: SavedPiece) {
         if (!active) return;
         Stage.addPiece(p, { pop: true });
         Sfx.click();
@@ -72,11 +73,11 @@ export const FreeBuild = (() => {
         return active;
     }
 
-    function setTool(next) {
+    function setTool(next: Tool) {
         tool = next;
     }
 
-    function setColor(next) {
+    function setColor(next: string) {
         color = next;
         Tray.recolor(color);
     }

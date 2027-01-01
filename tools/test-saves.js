@@ -46,6 +46,15 @@ import('../brickmaster2/js/store-core.mjs').then(({ createStore }) => {
         builds: [{ ...fresh.builds[0], pieces: legacy.sandbox }]
     });
     check(createStore, current, current);
+    check(createStore, '[]', { ...fresh, builds: [{ id: 1, name: null, pieces: [] }] }, true);
+    check(createStore, {
+        ...current, settings: { sound: 1, language: 'xx', dark: null },
+        stars: { bad: 4 }, best: { bad: { time: -1, misses: 0 } },
+        builds: current.builds.map(b => ({
+            ...b, pieces: [...b.pieces, ...[{ rot: 2 }, { x: 1.5 }, { c: false }, { shape: 'constructor' }]
+                .map(change => ({ ...legacy.sandbox[0], ...change }))]
+        }))
+    }, { ...current, settings: defaults, stars: {}, best: {} });
     const unknown = { ...legacy.sandbox[0], shape: 'removed-shape' };
     check(createStore, {
         ...current, builds: current.builds.map(b => ({ ...b, pieces: [...b.pieces, unknown, null] }))

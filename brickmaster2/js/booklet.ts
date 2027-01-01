@@ -1,7 +1,11 @@
-import { THREE, Pieces } from './engine.js';
-import { Stage } from './stage.js';
-import { CFG, SHAPES } from './data.js';
-import { I18n } from './i18n.js';
+import type { Scene, Group, WebGLRenderer, PerspectiveCamera, OrthographicCamera, LineBasicMaterial, MeshLambertMaterial, MeshStandardMaterial } from 'three';
+import type { Session, Puzzle } from './puzzle';
+import type { Shape } from './types';
+import { byId } from './dom.ts';
+import { THREE, Pieces } from './engine.ts';
+import { Stage } from './stage.ts';
+import { CFG, SHAPES } from './data.ts';
+import { I18n } from './i18n.ts';
 
 /*
  * Booklet: the instruction panel, modelled on a paper Lego booklet.
@@ -22,26 +26,27 @@ export const Booklet = (() => {
         light: { line: 0x18181b, dim: 0xc4c4cc, plate: 0xd4d4d8 }
     };
 
-    let el;
-    const dom = {};
-    let renderer, scene, camera, modelGroup, thumbScene, thumbCamera;
-    let lineMaterial, plateMaterial, studMaterial;   // plate and studs need separate materials: one is instanced
+    let el: HTMLElement;
+    const dom: Record<string, HTMLElement> = {};
+    let renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera;
+    let modelGroup: Group, thumbScene: Scene, thumbCamera: OrthographicCamera;
+    let lineMaterial: LineBasicMaterial, plateMaterial: MeshLambertMaterial, studMaterial: MeshLambertMaterial;   // plate and studs need separate materials: one is instanced
     const studGeometry = new THREE.CylinderGeometry(CFG.STUD_RADIUS, CFG.STUD_RADIUS, CFG.STUD_HEIGHT, 8);
-    const dimMaterials = new Map();
-    const thumbs = new Map();
+    const dimMaterials = new Map<string, MeshStandardMaterial>();
+    const thumbs = new Map<string, { url: string; size: number }>();
     let theme = THEMES.dark;
-    let s = null;               // the Puzzle session, or null when closed
+    let s: Session | null = null;               // the Puzzle session, or null when closed
     let viewIdx = 0;            // the step on display; can be behind the current one
     let distance = 100;
     let pictureSize = { w: 0, h: 0 };
-    let messageTimer = null;
+    let messageTimer: number | undefined;
 
-    let elapsed;
-    function init(puzzle) {
+    let elapsed: () => number;
+    function init(puzzle: typeof Puzzle) {
         elapsed = puzzle.elapsed;
-        el = document.getElementById('booklet');
+        el = byId('booklet');
         ['name', 'time', 'prev', 'next', 'step', 'progress', 'count', 'picture', 'parts', 'msg', 'hint', 'exit', 'misses']
-            .forEach(k => { dom[k] = document.getElementById('bk-' + k); });
+            .forEach(k => { dom[k] = byId('bk-' + k); });
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -74,7 +79,7 @@ export const Booklet = (() => {
         dom.exit.addEventListener('click', puzzle.exit);
     }
 
-    function addLights(target) {
+    function addLights(target: Scene) {
         target.add(new THREE.AmbientLight(0xaaaaaa));
         const sun = new THREE.DirectionalLight(0xffffff, 0.8);
         sun.position.set(120, 320, 200);
@@ -83,13 +88,13 @@ export const Booklet = (() => {
 
     // ---- Open / close ----
 
-    function open(session) {
+    function open(session: Session) {
         s = session;
         el.hidden = false;
         el.classList.remove('big');
         dom.hint.hidden = CFG.SCENE_OUTLINES[s.tier];
         dom.msg.textContent = '';
-        fitDistance();
+        fitDistance(s);
         showStep(0);
     }
 
@@ -110,11 +115,11 @@ export const Booklet = (() => {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        fitDistance();
+        fitDistance(s);
     }
 
     // How far the picture camera must stand for the whole model to fit, in a wide or a tall box.
-    function fitDistance() {
+    function fitDistance(s: Session) {
         const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
         // A thumbnail-sized picture is framed tighter: there the model matters more than the margin.
@@ -124,10 +129,10 @@ export const Booklet = (() => {
 
     // ---- Step display ----
 
-    function showStep(index) {
+    function showStep(index: number) {
         if (!s) return;
         viewIdx = Math.min(Math.max(index, 0), s.stepIdx);
-        buildPicture();
+        buildPicture(s);
         refresh();
     }
 
@@ -135,15 +140,15 @@ export const Booklet = (() => {
     function refresh() {
         if (!s) return;
         dom.name.textContent = s.scheme.icon + ' ' + I18n.t(s.scheme.id);
-        if (dom.msg.textContent) dom.msg.textContent = I18n.t(dom.msg.dataset.key);
+        if (dom.msg.textContent) dom.msg.textContent = I18n.t(dom.msg.dataset.key!);
         const past = viewIdx < s.stepIdx;
         dom.step.textContent = I18n.t('step', { n: viewIdx + 1, total: s.steps.length }) + (past ? ' ✓' : '');
-        dom.prev.disabled = viewIdx === 0;
-        dom.next.disabled = !past;
+        dom.prev.toggleAttribute('disabled', viewIdx === 0);
+        dom.next.toggleAttribute('disabled', !past);
         dom.progress.style.width = (s.placedCount / s.pieces.length * 100) + '%';
         dom.count.textContent = I18n.t('progress', { n: s.placedCount, total: s.pieces.length });
         dom.misses.textContent = I18n.t('misses', { n: s.misses });
-        renderParts();
+        renderParts(s);
         resize();
     }
 
@@ -151,7 +156,7 @@ export const Booklet = (() => {
         modelGroup.children.slice().forEach(child => modelGroup.remove(child));
     }
 
-    function buildPicture() {
+    function buildPicture(s: Session) {
         clearModel();
         // The build zone as a small studded plate, so positions can be counted in studs.
         const { x0, x1, z0, z1 } = s.zone;
@@ -187,21 +192,21 @@ export const Booklet = (() => {
     }
 
     // Earlier pieces keep a hint of their colour but fade towards grey.
-    function dimMaterial(color) {
+    function dimMaterial(color: string) {
         if (!dimMaterials.has(color)) {
             const faded = new THREE.Color(color).lerp(new THREE.Color(theme.dim), 0.6);
             dimMaterials.set(color, new THREE.MeshStandardMaterial({ color: faded, roughness: 0.6 }));
         }
-        return dimMaterials.get(color);
+        return dimMaterials.get(color)!;
     }
 
     // The parts box: one entry per shape and colour, like "2x" in a paper booklet.
-    function renderParts() {
-        const groups = new Map();
+    function renderParts(s: Session) {
+        const groups = new Map<string, { shape: Shape; color: string; total: number; done: number }>();
         s.steps[viewIdx].forEach(p => {
             const k = p.shape + '|' + p.c;
             if (!groups.has(k)) groups.set(k, { shape: p.shape, color: p.c, total: 0, done: 0 });
-            const g = groups.get(k);
+            const g = groups.get(k)!;
             g.total++;
             if (p.filled) g.done++;
         });
@@ -223,7 +228,7 @@ export const Booklet = (() => {
     }
 
     // A small image of a piece. All thumbnails share one scale, so sizes compare correctly.
-    function thumb(shape, color) {
+    function thumb(shape: Shape, color: string) {
         const k = shape + color;
         if (!thumbs.has(k)) {
             const [w, h, d] = SHAPES[shape];
@@ -242,27 +247,27 @@ export const Booklet = (() => {
             thumbScene.remove(mesh);
             thumbs.set(k, { url, size });
         }
-        return thumbs.get(k);
+        return thumbs.get(k)!;
     }
 
     // A short note under the parts box, e.g. after a miss.
-    function say(key) {
+    function say(key: string) {
         dom.msg.dataset.key = key;
         dom.msg.textContent = I18n.t(key);
         clearTimeout(messageTimer);
         messageTimer = setTimeout(() => { dom.msg.textContent = ''; }, 2400);
     }
 
-    function setTheme(dark) {
+    function setTheme(dark: boolean) {
         theme = dark ? THEMES.dark : THEMES.light;
         lineMaterial.color.set(theme.line);
         plateMaterial.color.set(theme.plate);
         studMaterial.color.set(theme.plate);
         dimMaterials.clear();
-        if (s) buildPicture();
+        if (s) buildPicture(s);
     }
 
-    function formatTime(seconds) {
+    function formatTime(seconds: number) {
         const t = Math.floor(seconds);
         return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
     }

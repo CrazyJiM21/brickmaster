@@ -1,13 +1,15 @@
-import { CFG, PALETTE, SCHEMES } from './data.js';
-import { Pieces } from './engine.js';
-import { I18n } from './i18n.js';
-import { Sfx } from './sfx.js';
-import { Store } from './store.js';
-import { Stage } from './stage.js';
-import { Tray } from './tray.js';
-import { Booklet } from './booklet.js';
-import { FreeBuild } from './freebuild.js';
-import { Puzzle } from './puzzle.js';
+import type { Scheme, Tier, Tool, Result } from './types';
+import { byId } from './dom.ts';
+import { CFG, PALETTE, SCHEMES } from './data.ts';
+import { Pieces } from './engine.ts';
+import { I18n } from './i18n.ts';
+import { Sfx } from './sfx.ts';
+import { Store } from './store.ts';
+import { Stage } from './stage.ts';
+import { Tray } from './tray.ts';
+import { Booklet } from './booklet.ts';
+import { FreeBuild } from './freebuild.ts';
+import { Puzzle } from './puzzle.ts';
 
 /*
  * UI: the HTML around the 3D view - top bar, free-build controls, library of sets,
@@ -15,12 +17,11 @@ import { Puzzle } from './puzzle.js';
  * shows things and forwards clicks.
  */
 export const UI = (() => {
-    const TIERS = ['easy', 'medium', 'hard'];
+    const TIERS: Tier[] = ['easy', 'medium', 'hard'];
     const { t } = I18n;
-    let cover = null;
-    const byId = id => document.getElementById(id);
-    let tab = 'easy';
-    let lastResult = null;
+    let cover: { scheme: Scheme; count: number } | null = null;
+    let tab: Tier = 'easy';
+    let lastResult: Result | null = null;
 
     function init() {
         byId('theme-btn').addEventListener('click', () => setTheme(!Store.data.settings.dark, true));
@@ -64,7 +65,7 @@ export const UI = (() => {
         Tray.updateLabel();
         Booklet.refresh();
         if (cover) showCover(cover.scheme, cover.count);
-        if (!byId('results').hidden) renderResultText(lastResult);
+        if (lastResult && !byId('results').hidden) renderResultText(lastResult);
         if (!byId('library').hidden) renderLibrary();
         if (byId('builds').open) renderBuilds();
         layoutView();
@@ -75,7 +76,7 @@ export const UI = (() => {
         byId('builds-btn').addEventListener('click', () => {
             renderBuilds();
             dialog.showModal();
-            byId('build-list').querySelector('.current').scrollIntoView({ block: 'nearest' });
+            byId('build-list').querySelector('.current')?.scrollIntoView({ block: 'nearest' });
         });
         byId('builds-close').addEventListener('click', () => dialog.close());
         dialog.addEventListener('click', e => {
@@ -95,13 +96,13 @@ export const UI = (() => {
         const list = byId('build-list');
         list.replaceChildren();
         for (const build of Store.data.builds) {
-            const row = byId('build-row').content.firstElementChild.cloneNode(true);
+            const row = byId('build-row').content.firstElementChild!.cloneNode(true) as HTMLElement;
             const current = build.id === Store.data.activeBuildId;
             row.classList.toggle('current', current);
-            const name = row.querySelector('strong');
+            const name = row.querySelector('strong')!;
             name.textContent = I18n.buildName(build);
-            row.querySelector('small').textContent = t('count', { n: build.pieces.length });
-            const open = row.querySelector('.build-open');
+            row.querySelector('small')!.textContent = t('count', { n: build.pieces.length });
+            const open = row.querySelector<HTMLButtonElement>('.build-open')!;
             if (current) {
                 open.textContent = t('current');
                 open.disabled = true;
@@ -111,7 +112,7 @@ export const UI = (() => {
                 byId('builds').close();
                 FreeBuild.enter();
             });
-            row.querySelector('.build-rename').addEventListener('click', () => {
+            row.querySelector('.build-rename')!.addEventListener('click', () => {
                 Store.renameBuild(build.id, prompt(t('buildName'), I18n.buildName(build)));
                 name.textContent = I18n.buildName(build);
             });
@@ -120,14 +121,14 @@ export const UI = (() => {
     }
 
     // 'free' or 'puzzle'; the stylesheet shows and hides panels by body[data-mode].
-    function setMode(mode) {
+    function setMode(mode: 'free'|'puzzle') {
         document.body.dataset.mode = mode;
     }
 
     // Tells the stage which window edges are covered by panels, so the model is centred in the
     // free area. Call after anything that shows, hides or moves the tray or the booklet.
     function layoutView() {
-        const insets = Tray.viewInsets();
+        const insets = { left: 0, top: 0, ...Tray.viewInsets() };
         insets.top = byId('top-bar').getBoundingClientRect().bottom;
         const booklet = byId('booklet');
         if (!booklet.hidden) {
@@ -146,7 +147,7 @@ export const UI = (() => {
         byId('sound-btn').title = t(sound ? 'soundOn' : 'soundOff');
     }
 
-    function setTheme(dark, persist) {
+    function setTheme(dark: boolean, persist: boolean) {
         document.body.classList.toggle('light-theme', !dark);
         byId('theme-icon').textContent = dark ? '☀️' : '🌙';
         Stage.setTheme(dark);
@@ -155,14 +156,14 @@ export const UI = (() => {
         if (persist) { Store.data.settings.dark = dark; Store.save(); updateSettingsLabels(); }
     }
 
-    function setSound(on, persist) {
+    function setSound(on: boolean, persist: boolean) {
         Sfx.setEnabled(on);
         byId('sound-btn').textContent = on ? '🔊' : '🔇';
         if (persist) { Store.data.settings.sound = on; Store.save(); updateSettingsLabels(); }
     }
 
     function updateStars() {
-        byId('star-total').textContent = Store.totalStars();
+        byId('star-total').textContent = String(Store.totalStars());
     }
 
     // ---- Free-build controls ----
@@ -182,7 +183,7 @@ export const UI = (() => {
         });
     }
 
-    function setTool(tool) {
+    function setTool(tool: Tool) {
         FreeBuild.setTool(tool);
         byId('tool-build').classList.toggle('is-build', tool === 'build');
         byId('tool-delete').classList.toggle('is-delete', tool === 'delete');
@@ -191,7 +192,7 @@ export const UI = (() => {
 
     // ---- Library ----
 
-    function toggleLibrary(open) {
+    function toggleLibrary(open: boolean) {
         byId('library').hidden = !open;
         byId('library-backdrop').hidden = !open;
         if (open) renderLibrary();
@@ -232,7 +233,7 @@ export const UI = (() => {
 
     // ---- Cover card ----
 
-    function showCover(scheme, pieceCount) {
+    function showCover(scheme: Scheme, pieceCount: number) {
         cover = { scheme, count: pieceCount };
         byId('cover-icon').textContent = scheme.icon;
         byId('cover-name').textContent = t(scheme.id);
@@ -247,7 +248,7 @@ export const UI = (() => {
 
     // ---- Results card ----
 
-    function showResults(result) {
+    function showResults(result: Result) {
         lastResult = result;
         renderResultText(result);
         const stars = byId('res-stars').children;
@@ -259,9 +260,9 @@ export const UI = (() => {
         updateStars();
     }
 
-    function renderResultText(result) {
+    function renderResultText(result: Result) {
         byId('res-title').textContent = t('complete', { name: t(result.id) });
-        const row = (ok, text, detail) =>
+        const row = (ok: boolean, text: string, detail: string) =>
             `<li class="${ok ? 'ok' : ''}"><b>${ok ? '★' : '☆'}</b><span>${text}</span><em>${detail}</em></li>`;
         const missText = t('misses', { n: result.misses });
         byId('res-list').innerHTML =

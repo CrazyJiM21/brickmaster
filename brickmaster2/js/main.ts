@@ -1,13 +1,14 @@
-import { Tween } from './tween.js';
-import { Store } from './store.js';
-import { Stage } from './stage.js';
-import { Fx } from './fx.js';
-import { Tray } from './tray.js';
-import { Booklet } from './booklet.js';
-import { Drag } from './drag.js';
-import { FreeBuild } from './freebuild.js';
-import { Puzzle } from './puzzle.js';
-import { UI } from './ui.js';
+import { byId } from './dom.ts';
+import { Tween } from './tween.ts';
+import { Store } from './store.ts';
+import { Stage } from './stage.ts';
+import { Fx } from './fx.ts';
+import { Tray } from './tray.ts';
+import { Booklet } from './booklet.ts';
+import { Drag } from './drag.ts';
+import { FreeBuild } from './freebuild.ts';
+import { Puzzle } from './puzzle.ts';
+import { UI } from './ui.ts';
 
 /*
  * Entry point: starts every module and runs the frame loop.
@@ -15,22 +16,22 @@ import { UI } from './ui.js';
  * Module map:
  *   config.js    CFG, PALETTE, SHAPES        constants
  *   schemes.js   SCHEMES                     the sets, drawn brick by brick, held by studs
- *   tween.js     Tween, Ease                 animations
- *   sfx.js       Sfx                         sounds
- *   store.js     Store                       localStorage save
+ *   tween.ts     Tween, Ease                 animations
+ *   sfx.ts       Sfx                         sounds
+ *   store.ts     Store                       localStorage save
  *   pieces.js    Pieces                      piece model, set -> pieces -> steps, meshes
- *   stage.js     Stage                       3D build area, camera, grid, rendering
- *   fx.js        Fx                          confetti
- *   tray.js      Tray                        the tray of loose pieces
- *   booklet.js   Booklet                     step-by-step instruction panel
- *   drag.js      Drag                        dragging a piece from the tray to the build
- *   puzzle.js    Puzzle                      building a set by instructions
- *   freebuild.js FreeBuild                   the sandbox
- *   ui.js        UI                          top bar, library, cover and results cards
+ *   stage.ts     Stage                       3D build area, camera, grid, rendering
+ *   fx.ts        Fx                          confetti
+ *   tray.ts      Tray                        the tray of loose pieces
+ *   booklet.ts   Booklet                     step-by-step instruction panel
+ *   drag.ts      Drag                        dragging a piece from the tray to the build
+ *   puzzle.ts    Puzzle                      building a set by instructions
+ *   freebuild.ts FreeBuild                   the sandbox
+ *   ui.ts        UI                          top bar, library, cover and results cards
  */
 (function main() {
     Store.load();
-    Stage.init(document.getElementById('canvas-container'));
+    Stage.init(byId('canvas-container'));
     Tray.init(Drag.start, mode => mode === 'free' ? FreeBuild.canGrab() : Puzzle.canGrab());
     Booklet.init(Puzzle);
     Drag.init(Puzzle, FreeBuild);
@@ -47,13 +48,13 @@ import { UI } from './ui.js';
     window.addEventListener('resize', onResize);
     // On phones the page also changes size without a window "resize": browser bars slide in and
     // out, the safe area changes when the phone is turned.
-    if (window.ResizeObserver) new ResizeObserver(onResize).observe(document.getElementById('ui-layer'));
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(byId('ui-layer'));
     onResize();
 
     FreeBuild.enter();
 
     let last = performance.now();
-    function frame(now) {
+    function frame(now: number) {
         requestAnimationFrame(frame);
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;

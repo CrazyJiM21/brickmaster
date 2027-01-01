@@ -19,14 +19,14 @@ function stage(root, production) {
     let html = readFileSync(join(project, 'index.html'), 'utf8');
     const disk = /<script src="brickmaster2\/disk\.js(?:\?v=[a-f0-9]+)?"><\/script>/g;
     if (html.match(disk)?.length !== 1) throw new Error('Expected exactly one disk entry in index.html');
-    html = html.replace(disk, '<script type="module" src="/brickmaster2/js/main.js"></script>');
+    html = html.replace(disk, '<script type="module" src="/brickmaster2/js/main.ts"></script>');
 
     // Vite processes the module entry, stylesheet and font URLs. Classic scripts
     // must keep their lexical globals and execute synchronously before main.
     const modules = [
-        'main.js', 'data.js', 'store.js', 'store-core.mjs', 'model-core.mjs',
-        'i18n.js', 'tween.js', 'sfx.js', 'engine.js', 'stage.js', 'fx.js',
-        'tray.js', 'booklet.js', 'drag.js', 'freebuild.js', 'puzzle.js', 'ui.js'
+        'main.ts', 'dom.ts', 'data.ts', 'store.ts', 'store-core.mjs', 'model-core.mjs',
+        'i18n.ts', 'tween.ts', 'sfx.ts', 'engine.ts', 'stage.ts', 'fx.ts',
+        'tray.ts', 'booklet.ts', 'drag.ts', 'freebuild.ts', 'puzzle.ts', 'ui.ts'
     ];
     for (const file of [...modules.map(name => 'js/' + name), 'css/style.css', 'vendor/latin.woff2', 'vendor/cyrillic.woff2']) {
         copy(join(project, 'brickmaster2', file), 'brickmaster2/' + file);

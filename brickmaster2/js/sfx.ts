@@ -1,16 +1,17 @@
+interface Tone { type?: OscillatorType; volume?: number; at?: number; slideTo?: number | null }
 /*
  * Sfx: sound effects synthesised with WebAudio, so the game needs no audio files.
  * The audio context is created on the first user gesture (browsers require that).
  */
 export const Sfx = (() => {
-    let ctx = null;
-    let master = null;
+    let ctx: AudioContext | null = null;
+    let master: GainNode;
     let enabled = true;
 
     function context() {
         if (!enabled) return null;
         if (!ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
             if (!AudioCtx) return null;
             ctx = new AudioCtx();
             master = ctx.createGain();
@@ -21,7 +22,7 @@ export const Sfx = (() => {
         return ctx;
     }
 
-    function tone(freq, duration, { type = 'sine', volume = 0.3, at = 0, slideTo = null } = {}) {
+    function tone(freq: number, duration: number, { type = 'sine', volume = 0.3, at = 0, slideTo = null }: Tone = {}) {
         const ac = context();
         if (!ac) return;
         const t0 = ac.currentTime + at;
@@ -38,7 +39,7 @@ export const Sfx = (() => {
         osc.stop(t0 + duration + 0.02);
     }
 
-    function noise(duration, { volume = 0.3, at = 0, freq = 3000 } = {}) {
+    function noise(duration: number, { volume = 0.3, at = 0, freq = 3000 } = {}) {
         const ac = context();
         if (!ac) return;
         const t0 = ac.currentTime + at;
@@ -60,7 +61,7 @@ export const Sfx = (() => {
 
     return {
         unlock: context,
-        setEnabled(on) { enabled = on; },
+        setEnabled(on: boolean) { enabled = on; },
         // A piece snaps into place. The pitch varies a little so a row of clicks does not sound mechanical.
         click() {
             noise(0.035, { volume: 0.5, freq: 2600 + Math.random() * 1200 });

@@ -1,13 +1,26 @@
-import { CFG, SCHEMES } from './data.js';
-import { THREE, Pieces } from './engine.js';
-import { Ease, Tween } from './tween.js';
-import { Booklet } from './booklet.js';
-import { FreeBuild } from './freebuild.js';
-import { Fx } from './fx.js';
-import { Stage } from './stage.js';
-import { Store } from './store.js';
-import { Tray } from './tray.js';
-import { Sfx } from './sfx.js';
+import type { Group, Ray, Vector3 } from 'three';
+import type { Shape, Scheme, Target, Tier, View } from './types';
+import type { Animation } from './tween';
+
+export interface Session {
+    tier: Tier; scheme: Scheme; pieces: Target[]; steps: Target[][];
+    zone: { x0: number; x1: number; z0: number; z1: number };
+    center: Vector3; radius: number;
+    phase: 'cover' | 'pour' | 'play' | 'done';
+    stepIdx: number; placedCount: number; misses: number;
+    hintUsed: boolean; hintActive: boolean; hintTimer?: number;
+    startTime: number; finalTime: number; coverTween: Animation | null;
+}
+import { CFG, SCHEMES } from './data.ts';
+import { THREE, Pieces } from './engine.ts';
+import { Ease, Tween } from './tween.ts';
+import { Booklet } from './booklet.ts';
+import { FreeBuild } from './freebuild.ts';
+import { Fx } from './fx.ts';
+import { Stage } from './stage.ts';
+import { Store } from './store.ts';
+import { Tray } from './tray.ts';
+import { Sfx } from './sfx.ts';
 
 /*
  * Puzzle: one run of building a set by its instructions.
@@ -26,20 +39,21 @@ export const Puzzle = (() => {
     const outlineGroup = new THREE.Group();
     const zoneGroup = new THREE.Group();
     const outlineMaterial = new THREE.LineBasicMaterial({ color: 0xf59e0b });
-    let ui;
-    let s = null;
-    let coverGroup = null;
+    let ui: View;
+    let s: Session | null = null;
+    let coverGroup: Group | null = null;
 
     const active = () => !!s;
     const canGrab = () => !!s && s.phase === 'play';
 
-    function init(view) {
+    function init(view: View) {
         ui = view;
     }
 
-    function start(tier, id) {
+    function start(tier: Tier, id: string) {
         teardown();
         const scheme = SCHEMES[tier].find(x => x.id === id);
+        if (!scheme) throw new Error(`Unknown scheme: ${id}`);
         const pieces = Pieces.forScheme(scheme);
         pieces.forEach(p => { p.filled = false; });
         const steps = Pieces.planSteps(pieces, CFG.STEP_SIZE[tier]);
@@ -56,18 +70,18 @@ export const Puzzle = (() => {
         s = {
             tier, scheme, pieces, steps, zone, center, radius,
             phase: 'cover', stepIdx: 0, placedCount: 0,
-            misses: 0, hintUsed: false, hintActive: false, hintTimer: null,
+            misses: 0, hintUsed: false, hintActive: false,
             startTime: 0, finalTime: 0, coverTween: null
         };
 
         FreeBuild.leave();
         ui.setMode('puzzle');
         Stage.scene.add(zoneGroup, outlineGroup);
-        buildZone();
+        buildZone(s);
         Booklet.open(s);            // open from the start, so the view is framed around it once
         ui.layoutView();
         Stage.frame(center, radius);
-        showCover();
+        showCover(s);
     }
 
     function teardown() {
@@ -101,14 +115,16 @@ export const Puzzle = (() => {
         Stage.frame(center, Math.max(radius * KEEP_VIEW_SCALE, KEEP_VIEW_MIN));
     }
 
-    function clearGroup(group) {
+    function clearGroup(group: Group) {
         group.children.slice().forEach(child => {
             group.remove(child);
-            if (child.material && child.material !== outlineMaterial) child.material.dispose();
+            if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+                if (child.material !== outlineMaterial) child.material.dispose();
+            }
         });
     }
 
-    function buildZone() {
+    function buildZone(s: Session) {
         const { x0, x1, z0, z1 } = s.zone;
         const fill = new THREE.Mesh(
             new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2),
@@ -127,21 +143,20 @@ export const Puzzle = (() => {
 
     // ---- Cover and pour ----
 
-    function showCover() {
-        const session = s;
+    function showCover(session: Session) {
         const group = new THREE.Group();
-        group.position.set(s.center.x, 0, s.center.z);
-        s.pieces.forEach(p => {
+        group.position.set(session.center.x, 0, session.center.z);
+        session.pieces.forEach(p => {
             const mesh = Pieces.makeMesh(p.shape, p.c);
             Pieces.applyPose(mesh, p);
-            mesh.position.x -= s.center.x;
-            mesh.position.z -= s.center.z;
+            mesh.position.x -= session.center.x;
+            mesh.position.z -= session.center.z;
             group.add(mesh);
         });
         Stage.scene.add(group);
         coverGroup = group;
-        ui.showCover(s.scheme, s.pieces.length);
-        s.coverTween = Tween.add({
+        ui.showCover(session.scheme, session.pieces.length);
+        session.coverTween = Tween.add({
             duration: CFG.COVER_MS, ease: Ease.inOutCubic,
             update: e => { group.rotation.y = e * Math.PI * 2; },
             done: () => { if (s === session) endCover(); }
@@ -150,7 +165,7 @@ export const Puzzle = (() => {
 
     // Also called by the "Start" button to skip the spin.
     function endCover() {
-        if (!s || s.phase !== 'cover') return;
+        if (!s || !coverGroup || s.phase !== 'cover') return;
         const session = s;
         const group = coverGroup;
         Tween.cancel(s.coverTween);
@@ -166,12 +181,12 @@ export const Puzzle = (() => {
                 Stage.scene.remove(group);
                 if (coverGroup === group) coverGroup = null;
                 if (s !== session) return;
-                Tray.fillPuzzle(s.pieces, () => { if (s === session) beginPlay(); });
+                Tray.fillPuzzle(s.pieces, () => { if (s === session) beginPlay(session); });
             }
         });
     }
 
-    function beginPlay() {
+    function beginPlay(s: Session) {
         s.phase = 'play';
         s.startTime = performance.now();
         Booklet.refresh();
@@ -201,9 +216,9 @@ export const Puzzle = (() => {
     // The spot a dragged piece should lock onto, or null. A spot matches when it belongs to the
     // current step, is still empty, has the same shape and colour, and the pointer is either
     // over it or within one cell of it. Identical pieces are interchangeable.
-    function findTarget(shape, color, ray, hit) {
-        if (!canGrab()) return null;
-        let best = null, bestDistance = Infinity;
+    function findTarget(shape: Shape, color: string, ray: Ray, hit: ReturnType<typeof Stage.hitCell>): Target | null {
+        if (!s || !canGrab()) return null;
+        let best: Target | null = null, bestDistance = Infinity;
         s.steps[s.stepIdx].forEach(p => {
             if (p.filled || p.shape !== shape || p.c !== color) return;
             const near = hit && p.cells.some(([x, y, z]) =>
@@ -215,14 +230,14 @@ export const Puzzle = (() => {
         return best;
     }
 
-    function place(target) {
-        if (!canGrab() || target.filled) return;
+    function place(target: Target) {
+        if (!s || !canGrab() || target.filled) return;
         target.filled = true;
         s.placedCount++;
         Stage.addPiece(target, { pop: true });
         Sfx.click();
 
-        if (s.placedCount === s.pieces.length) { finish(); return; }
+        if (s.placedCount === s.pieces.length) { finish(s); return; }
         if (s.steps[s.stepIdx].every(p => p.filled)) {
             s.stepIdx++;
             Sfx.step();
@@ -233,8 +248,8 @@ export const Puzzle = (() => {
         refreshOutlines();
     }
 
-    function miss(shape, color) {
-        if (!canGrab()) return;
+    function miss(shape: Shape, color: string) {
+        if (!s || !canGrab()) return;
         s.misses++;
         Sfx.miss();
         const wanted = s.steps[s.stepIdx].some(p => !p.filled && p.shape === shape && p.c === color);
@@ -243,7 +258,7 @@ export const Puzzle = (() => {
     }
 
     function hint() {
-        if (!canGrab()) return;
+        if (!s || !canGrab()) return;
         s.hintUsed = true;
         s.hintActive = true;
         refreshOutlines();
@@ -263,7 +278,7 @@ export const Puzzle = (() => {
 
     // ---- Finish ----
 
-    function finish() {
+    function finish(s: Session) {
         s.finalTime = (performance.now() - s.startTime) / 1000;
         s.phase = 'done';
         clearTimeout(s.hintTimer);
@@ -278,7 +293,7 @@ export const Puzzle = (() => {
         const starsBefore = Store.totalStars();
         Store.record(s.scheme.id, stars, s.finalTime, s.misses);
         const starsAfter = Store.totalStars();
-        const unlocked = Object.keys(CFG.UNLOCK_STARS)
+        const unlocked = (Object.keys(CFG.UNLOCK_STARS) as Tier[])
             .find(t => starsBefore < CFG.UNLOCK_STARS[t] && starsAfter >= CFG.UNLOCK_STARS[t]) || null;
 
         Booklet.close();
